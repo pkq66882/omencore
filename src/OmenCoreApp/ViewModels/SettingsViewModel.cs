@@ -631,6 +631,8 @@ namespace OmenCore.ViewModels
         /// <summary>
         /// Selected UI language code. Applied on the next launch (see <c>AppConfig.Language</c>);
         /// the Settings row says so, so a user is not left wondering why nothing changed yet.
+        /// Synced into the uninstall registry entry immediately, so uninstall/repair follow the
+        /// choice even before the app restarts (see <c>InstallerLanguageSync</c>).
         /// </summary>
         public string SelectedLanguage
         {
@@ -643,6 +645,7 @@ namespace OmenCore.ViewModels
                     _language = normalized;
                     OnPropertyChanged();
                     SaveSettings();
+                    OmenCore.Utils.InstallerLanguageSync.Sync(normalized);
                 }
             }
         }

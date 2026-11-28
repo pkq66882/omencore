@@ -14,6 +14,7 @@ using OmenCore;
 using OmenCore.Services;
 using OmenCore.Models;
 using OmenCore.Localization;
+using OmenCore.Utils;
 using OmenCore.ViewModels;
 
 namespace OmenCore.Controls
@@ -22,7 +23,9 @@ namespace OmenCore.Controls
     {
         private MainViewModel? _mainViewModel;
         private DashboardViewModel? _dashboardViewModel;
-        private readonly ObservableCollection<SystemAlert> _alerts;
+        // Display projection of Core SystemAlert objects (canonical English in Core, localized
+        // here via AlertDisplay - see Utils/AlertDisplay.cs).
+        private readonly ObservableCollection<AlertDisplayItem> _alerts;
         private readonly Queue<double> _cpuTempHistory = new(60); // Last 60 data points
         private readonly Queue<double> _gpuTempHistory = new(60);
         private readonly Queue<double> _powerHistory = new(60);
@@ -83,7 +86,7 @@ namespace OmenCore.Controls
             InitializeComponent();
             App.Logging.Info("[Dashboard] Constructor called - InitializeComponent() complete");
 
-            _alerts = new ObservableCollection<SystemAlert>();
+            _alerts = new ObservableCollection<AlertDisplayItem>();
             AlertsListBox.ItemsSource = _alerts;
 
             // Initialize data
@@ -730,7 +733,7 @@ namespace OmenCore.Controls
                 _alerts.Clear();
                 foreach (var alert in alerts)
                 {
-                    _alerts.Add(alert);
+                    _alerts.Add(AlertDisplay.Localize(alert));
                 }
 
                 NoAlertsText.Visibility = _alerts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

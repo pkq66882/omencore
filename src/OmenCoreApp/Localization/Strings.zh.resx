@@ -11572,4 +11572,40 @@
   <data name="SettingsViewModel_WarnCapabilityModelNameInferred" xml:space="preserve">
     <value>能力配置由 WMI 机型名推断而来，并非精确 ProductId 条目。</value>
   </data>
+  <data name="Alert_HighCpuTemperatureTitle" xml:space="preserve">
+    <value>CPU 温度过高</value>
+  </data>
+  <data name="Alert_ElevatedCpuTemperatureTitle" xml:space="preserve">
+    <value>CPU 温度偏高</value>
+  </data>
+  <data name="Alert_HighGpuTemperatureTitle" xml:space="preserve">
+    <value>GPU 温度过高</value>
+  </data>
+  <data name="Alert_ElevatedGpuTemperatureTitle" xml:space="preserve">
+    <value>GPU 温度偏高</value>
+  </data>
+  <data name="Alert_HighPowerConsumptionTitle" xml:space="preserve">
+    <value>功耗过高</value>
+  </data>
+  <data name="Alert_BatteryHealthWarningTitle" xml:space="preserve">
+    <value>电池健康度警告</value>
+  </data>
+  <data name="Alert_CpuTemperatureFormat" xml:space="preserve">
+    <value>CPU 温度为 {0}°C。</value>
+  </data>
+  <data name="Alert_CpuTemperatureCoolingFormat" xml:space="preserve">
+    <value>CPU 温度为 {0}°C。建议改善散热。</value>
+  </data>
+  <data name="Alert_GpuTemperatureFormat" xml:space="preserve">
+    <value>GPU 温度为 {0}°C。</value>
+  </data>
+  <data name="Alert_GpuTemperatureCoolingFormat" xml:space="preserve">
+    <value>GPU 温度为 {0}°C。建议改善散热。</value>
+  </data>
+  <data name="Alert_PowerFormat" xml:space="preserve">
+    <value>系统当前功耗 {0}W。建议检查电源管理设置。</value>
+  </data>
+  <data name="Alert_BatteryFormat" xml:space="preserve">
+    <value>电池健康度为 {0}%。建议进行电池校准。</value>
+  </data>
 </root>

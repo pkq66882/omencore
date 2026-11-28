@@ -165,12 +165,14 @@ namespace OmenCore
         }
 
         /// <summary>
-        /// The installer writes the language chosen on its first page to
-        /// <c>installer-language.txt</c> next to the exe. Adopt it only while onboarding has not
-        /// completed and the user has not picked a language themselves ("auto" is the stock
-        /// system-follow default), so upgrades keep the user's own setting, hand-edited configs
-        /// win, and portable runs (no seed file) are untouched. Canonical codes only; a missing
-        /// or invalid seed falls back to the stock behavior.
+        /// The installer rewrites the language chosen on its first page into
+        /// <c>installer-language.txt</c> next to the exe on every install. Adopt it whenever it
+        /// is present: the file is the most recent explicit install-time choice, so "installed
+        /// with English" must start the app in English even when an older config (upgrade, or
+        /// residue after an uninstall) exists. Upgrades without a language change stay stable
+        /// because Setup preselects the app's current language, which
+        /// <see cref="InstallerLanguageSync"/> keeps current in the uninstall registry entry.
+        /// Canonical codes only; a missing or invalid seed leaves everything untouched.
         /// </summary>
         private static void ApplyInstallerLanguageSeed()
         {
@@ -187,14 +189,12 @@ namespace OmenCore
                 }
 
                 var seed = OmenCore.Localization.Language.Normalize(File.ReadAllText(seedPath).Trim());
-                var config = Configuration.Config;
-                if (seed == OmenCore.Localization.Language.SystemDefault
-                    || config.FirstRunCompleted
-                    || config.Language != OmenCore.Localization.Language.SystemDefault)
+                if (seed == OmenCore.Localization.Language.SystemDefault)
                 {
-                    return;
+                    return; // blank/garbage seed: nothing to adopt (setup never writes "auto")
                 }
 
+                var config = Configuration.Config;
                 config.Language = seed;
                 Configuration.Save(config);
                 Logging.Info($"Installer language seed adopted: {seed}");
@@ -374,10 +374,14 @@ namespace OmenCore
             // Apply log level from configuration
             Logging.Level = Configuration.Config.LogLevel;
 
-            // Installer seed: setup writes the language chosen on its first page to
-            // {app}\installer-language.txt. Adopt it only on a genuine first run with no
-            // explicit user choice, so an upgrade keeps the user's own language setting and
-            // a portable run (no seed file next to the exe) behaves exactly as before.
+            // Installer seed: setup rewrites the language chosen on its first page into
+            // {app}\installer-language.txt at every install, so the file's presence means "the
+            // most recent explicit install-time choice". Adopt it whenever it is there: a fresh
+            // install, an upgrade, or an uninstall-then-reinstall must all start the app in the
+            // language the user just picked (selected English → app in English). The upgrade
+            // path without a language change is stable because Setup preselects the app's
+            // current language (kept current in the registry by InstallerLanguageSync) and the
+            // user just confirms it. A portable run (no seed file next to the exe) is unaffected.
             ApplyInstallerLanguageSeed();
 
             // WP-32: UI language before any window exists, because XAML resolves the localized
@@ -385,6 +389,7 @@ namespace OmenCore
             // invariant (see ForceInvariantNumberFormatting), so a Russian window still shows
             // "95.0%".
             OmenCore.Localization.Language.Apply(Configuration.Config.Language);
+            InstallerLanguageSync.Sync(Configuration.Config.Language);
             ApplyNotificationText();
             Logging.Info($"UI language: {Configuration.Config.Language} " +
                          $"(culture {CultureInfo.CurrentUICulture.Name})");

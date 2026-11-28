@@ -97,8 +97,11 @@ Type: dirifempty; Name: "{app}"
 [Code]
 // Maps the setup language chosen on the first dialog to the app's canonical language code
 // (Language.Supported: auto/en/ru/tr/zh). Written to {app}\installer-language.txt after the
-// files land; App.xaml.cs adopts it only on a genuine first run, so an upgrade keeps the
-// user's own language setting.
+// files land. Setup rewrites it at every install, so the file's presence is the most recent
+// explicit install-time choice and the app adopts it whenever it is there — "installed with
+// English" must start the app in English on fresh installs, upgrades, and uninstall-reinstall
+// alike. Upgrades without a language change are stable because UsePreviousLanguage preselects
+// the app's current language (the app keeps it current in the uninstall registry entry).
 function InstallerAppLanguage: String;
 var
   L: String;

@@ -4230,5 +4230,19 @@ namespace OmenCore.Localization
     public static string CorsairPreset_White => Get(nameof(CorsairPreset_White));
     public static string DiagnosticsView_ModelNotesBoardIdentityOnly => Get(nameof(DiagnosticsView_ModelNotesBoardIdentityOnly));
     public static string DiagnosticsView_ModelNotesWmiQuirks2024 => Get(nameof(DiagnosticsView_ModelNotesWmiQuirks2024));
+
+    // Monitoring alert cards (display layer over Core SystemAlert; see Utils/AlertDisplay.cs)
+    public static string Alert_HighCpuTemperatureTitle => Get(nameof(Alert_HighCpuTemperatureTitle));
+    public static string Alert_ElevatedCpuTemperatureTitle => Get(nameof(Alert_ElevatedCpuTemperatureTitle));
+    public static string Alert_HighGpuTemperatureTitle => Get(nameof(Alert_HighGpuTemperatureTitle));
+    public static string Alert_ElevatedGpuTemperatureTitle => Get(nameof(Alert_ElevatedGpuTemperatureTitle));
+    public static string Alert_HighPowerConsumptionTitle => Get(nameof(Alert_HighPowerConsumptionTitle));
+    public static string Alert_BatteryHealthWarningTitle => Get(nameof(Alert_BatteryHealthWarningTitle));
+    public static string Alert_CpuTemperatureFormat => Get(nameof(Alert_CpuTemperatureFormat));
+    public static string Alert_CpuTemperatureCoolingFormat => Get(nameof(Alert_CpuTemperatureCoolingFormat));
+    public static string Alert_GpuTemperatureFormat => Get(nameof(Alert_GpuTemperatureFormat));
+    public static string Alert_GpuTemperatureCoolingFormat => Get(nameof(Alert_GpuTemperatureCoolingFormat));
+    public static string Alert_PowerFormat => Get(nameof(Alert_PowerFormat));
+    public static string Alert_BatteryFormat => Get(nameof(Alert_BatteryFormat));
     }
 }

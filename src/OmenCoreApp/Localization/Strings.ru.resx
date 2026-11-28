@@ -11572,4 +11572,40 @@
   <data name="SettingsViewModel_WarnCapabilityModelNameInferred" xml:space="preserve">
     <value>Capability profile was inferred from the WMI model name instead of an exact ProductId entry.</value>
   </data>
+  <data name="Alert_HighCpuTemperatureTitle" xml:space="preserve">
+    <value>High CPU Temperature</value>
+  </data>
+  <data name="Alert_ElevatedCpuTemperatureTitle" xml:space="preserve">
+    <value>Elevated CPU Temperature</value>
+  </data>
+  <data name="Alert_HighGpuTemperatureTitle" xml:space="preserve">
+    <value>High GPU Temperature</value>
+  </data>
+  <data name="Alert_ElevatedGpuTemperatureTitle" xml:space="preserve">
+    <value>Elevated GPU Temperature</value>
+  </data>
+  <data name="Alert_HighPowerConsumptionTitle" xml:space="preserve">
+    <value>High Power Consumption</value>
+  </data>
+  <data name="Alert_BatteryHealthWarningTitle" xml:space="preserve">
+    <value>Battery Health Warning</value>
+  </data>
+  <data name="Alert_CpuTemperatureFormat" xml:space="preserve">
+    <value>CPU temperature is {0}°C.</value>
+  </data>
+  <data name="Alert_CpuTemperatureCoolingFormat" xml:space="preserve">
+    <value>CPU temperature is {0}°C. Consider improving cooling.</value>
+  </data>
+  <data name="Alert_GpuTemperatureFormat" xml:space="preserve">
+    <value>GPU temperature is {0}°C.</value>
+  </data>
+  <data name="Alert_GpuTemperatureCoolingFormat" xml:space="preserve">
+    <value>GPU temperature is {0}°C. Consider improving cooling.</value>
+  </data>
+  <data name="Alert_PowerFormat" xml:space="preserve">
+    <value>System is drawing {0}W. Consider power management settings.</value>
+  </data>
+  <data name="Alert_BatteryFormat" xml:space="preserve">
+    <value>Battery health is at {0}%. Consider battery calibration.</value>
+  </data>
 </root>
