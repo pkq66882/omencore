@@ -198,6 +198,18 @@ namespace OmenCore
                 config.Language = seed;
                 Configuration.Save(config);
                 Logging.Info($"Installer language seed adopted: {seed}");
+
+                // Consume the seed: it is a one-shot installer→app handoff. Leaving it in place
+                // would re-adopt the install language on every launch and silently undo the
+                // user's in-app language choice after the next restart.
+                try
+                {
+                    File.Delete(seedPath);
+                }
+                catch (Exception delEx)
+                {
+                    Logging.Warn($"Failed to consume installer language seed: {delEx.Message}");
+                }
             }
             catch (Exception ex)
             {
