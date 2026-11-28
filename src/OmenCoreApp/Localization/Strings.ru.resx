@@ -11608,4 +11608,16 @@
   <data name="Alert_BatteryFormat" xml:space="preserve">
     <value>Battery health is at {0}%. Consider battery calibration.</value>
   </data>
+  <data name="Uninstall_ConfirmTitle" xml:space="preserve">
+    <value>Uninstall OmenCore</value>
+  </data>
+  <data name="Uninstall_ConfirmBody" xml:space="preserve">
+    <value>Are you sure you want to completely remove OmenCore and all of its components?</value>
+  </data>
+  <data name="Uninstall_Yes" xml:space="preserve">
+    <value>_Yes</value>
+  </data>
+  <data name="Uninstall_No" xml:space="preserve">
+    <value>_No</value>
+  </data>
 </root>

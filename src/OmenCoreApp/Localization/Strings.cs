@@ -4244,5 +4244,12 @@ namespace OmenCore.Localization
     public static string Alert_GpuTemperatureCoolingFormat => Get(nameof(Alert_GpuTemperatureCoolingFormat));
     public static string Alert_PowerFormat => Get(nameof(Alert_PowerFormat));
     public static string Alert_BatteryFormat => Get(nameof(Alert_BatteryFormat));
+
+    // ARP uninstall confirmation drawn by the app (see App.RunUninstallHandoff; the Inno
+    // uninstaller can only render in the last install's language)
+    public static string Uninstall_ConfirmTitle => Get(nameof(Uninstall_ConfirmTitle));
+    public static string Uninstall_ConfirmBody => Get(nameof(Uninstall_ConfirmBody));
+    public static string Uninstall_Yes => Get(nameof(Uninstall_Yes));
+    public static string Uninstall_No => Get(nameof(Uninstall_No));
     }
 }

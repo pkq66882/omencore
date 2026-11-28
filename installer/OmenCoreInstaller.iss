@@ -117,6 +117,38 @@ begin
     Result := 'en';
 end;
 
+// The Inno uninstaller renders every message (confirmation title/body, progress pages) in the
+// language of the LAST INSTALL - that choice is frozen into unins000.dat when setup runs, so
+// it can never follow a later in-app language change (verified live: registry value edited
+// to a different language, unins000.exe still rendered in the install-time language). Route
+// the Add/Remove-Programs entry through the app instead: "OmenCore.exe --uninstall" shows the
+// confirmation fully in the app's current language (title, body, and buttons drawn by the
+// app), then runs unins000.exe /VERYSILENT - no prompt, no visible pages, so nothing
+// language-dependent is ever shown. QuietUninstallString keeps pointing at unins000.exe for
+// tooling that uninstalls without prompts. The entry is located by its UninstallString (the
+// standard Inno uninstaller path), so the AppId's brace-escaping anatomy is never hardcoded.
+procedure RewriteUninstallEntryForAppLanguage;
+var
+  Names: TArrayOfString;
+  I: Integer;
+  Uninstall: String;
+begin
+  if not RegGetSubkeyNames(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', Names) then
+    Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
+        'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'UninstallString', Uninstall) then
+      Continue;
+    if Pos('unins000.exe', Uninstall) = 0 then
+      Continue;
+    RegWriteStringValue(HKEY_LOCAL_MACHINE,
+      'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'UninstallString',
+      ExpandConstant('"{app}\{#MyAppExeName}" --uninstall'));
+    Break;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   SeedPath: String;
@@ -125,8 +157,10 @@ begin
   begin
     SeedPath := ExpandConstant('{app}\installer-language.txt');
     SaveStringToFile(SeedPath, InstallerAppLanguage + #13#10, False);
+    RewriteUninstallEntryForAppLanguage;
   end;
 end;
+
 
 function ShouldRelaunchAfterUpdate: Boolean;
 begin

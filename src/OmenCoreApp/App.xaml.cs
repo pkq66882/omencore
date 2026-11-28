@@ -218,6 +218,61 @@ namespace OmenCore
         }
 
         /// <summary>
+        /// ARP-uninstall handoff. The Add/Remove-Programs entry points at "OmenCore.exe
+        /// --uninstall" (rewritten by the installer) because the Inno uninstaller can only
+        /// render its own prompt in the language of the LAST INSTALL - that choice is frozen
+        /// into unins000.dat when setup runs, so it can never follow a later in-app language
+        /// change. This path shows the confirmation fully in the app's current language (title,
+        /// body, and both buttons with their mnemonics are drawn by the app); confirming runs
+        /// unins000.exe /VERYSILENT, whose [UninstallRun] entries stop this process and the
+        /// hardware worker before any file is deleted, so there is nothing language-dependent
+        /// left on screen.
+        /// </summary>
+        private void RunUninstallHandoff()
+        {
+            try
+            {
+                OmenCore.Localization.Language.Apply(Configuration.Config.Language);
+
+                var exeDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+                var unins = Path.Combine(exeDirectory, "unins000.exe");
+                if (!File.Exists(unins))
+                {
+                    Logging.Info("--uninstall: unins000.exe not found next to the exe (portable or non-setup copy); nothing to do");
+                    Shutdown(0);
+                    return;
+                }
+
+                var dialog = new Views.UninstallConfirmWindow();
+                dialog.ShowDialog();
+                if (!dialog.Confirmed)
+                {
+                    Logging.Info("--uninstall: declined by the user");
+                    Shutdown(0);
+                    return;
+                }
+
+                Logging.Info("--uninstall: confirmed; launching the silent uninstaller");
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = unins,
+                    Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+                    UseShellExecute = true,
+                };
+                System.Diagnostics.Process.Start(psi);
+                // The silent uninstaller stops this process and the hardware worker via its
+                // [UninstallRun] taskkill entries before deleting files; exiting here simply
+                // beats them to it.
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                Logging.Warn($"--uninstall handoff failed: {ex.Message}");
+                Shutdown(1);
+            }
+        }
+
+        /// <summary>
         /// Force WPF into software rendering so RTSS/D3D hooks cannot corrupt the render channel.
         /// Called at startup when RTSS is detected or when the user enables the setting.
         /// </summary>
@@ -292,6 +347,16 @@ namespace OmenCore
                     : "--restore-fans: nothing to hand back (WMI BIOS unavailable or the write was refused)");
 
                 Shutdown(restored ? 0 : 1);
+                return;
+            }
+
+            // ARP-uninstall handoff. Also before the single-instance check: the entry point must
+            // answer even while the main app is already running. See RunUninstallHandoff.
+            if (e.Args.Any(a => string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase)))
+            {
+                base.OnStartup(e);
+                Logging.Initialize();
+                RunUninstallHandoff();
                 return;
             }
 

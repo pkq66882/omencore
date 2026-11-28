@@ -11608,4 +11608,16 @@
   <data name="Alert_BatteryFormat" xml:space="preserve">
     <value>电池健康度为 {0}%。建议进行电池校准。</value>
   </data>
+  <data name="Uninstall_ConfirmTitle" xml:space="preserve">
+    <value>卸载 OmenCore</value>
+  </data>
+  <data name="Uninstall_ConfirmBody" xml:space="preserve">
+    <value>确定要完全移除 OmenCore 及其全部组件吗？</value>
+  </data>
+  <data name="Uninstall_Yes" xml:space="preserve">
+    <value>是(_Y)</value>
+  </data>
+  <data name="Uninstall_No" xml:space="preserve">
+    <value>否(_N)</value>
+  </data>
 </root>
