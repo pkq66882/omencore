@@ -218,6 +218,45 @@ namespace OmenCore
         }
 
         /// <summary>
+        /// The uninstaller exe to hand off to: the installer-written <c>uninstaller-path.txt</c>
+        /// (exact {uninstallexe}) wins; unins000.exe and then the highest unins00N.exe are the
+        /// fallbacks for copies installed before that file existed. Null when none exists.
+        /// </summary>
+        private static string? ResolveUninstallerPath(string exeDirectory)
+        {
+            var pathFile = Path.Combine(exeDirectory, "uninstaller-path.txt");
+            if (File.Exists(pathFile))
+            {
+                try
+                {
+                    var recorded = File.ReadAllText(pathFile).Trim();
+                    if (recorded.Length > 0 && File.Exists(recorded))
+                    {
+                        return recorded;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logging.Warn($"--uninstall: could not read uninstaller-path.txt: {ex.Message}");
+                }
+            }
+
+            var standard = Path.Combine(exeDirectory, "unins000.exe");
+            if (File.Exists(standard))
+            {
+                return standard;
+            }
+
+            return Directory.GetFiles(exeDirectory, "unins*.exe")
+                .Select(path => (Path: path, Name: Path.GetFileNameWithoutExtension(path)))
+                .Select(entry => (entry.Path, Number: int.TryParse(entry.Name.Length > 5 ? entry.Name.Substring(5) : string.Empty, out var n) ? n : -1))
+                .Where(entry => entry.Number >= 0)
+                .OrderByDescending(entry => entry.Number)
+                .Select(entry => entry.Path)
+                .FirstOrDefault();
+        }
+
+        /// <summary>
         /// ARP-uninstall handoff. The Add/Remove-Programs entry points at "OmenCore.exe
         /// --uninstall" (rewritten by the installer) because the Inno uninstaller can only
         /// render its own prompt in the language of the LAST INSTALL - that choice is frozen
@@ -234,11 +273,14 @@ namespace OmenCore
             {
                 OmenCore.Localization.Language.Apply(Configuration.Config.Language);
 
+                // The installer records the exact uninstaller path ({uninstallexe}) in
+                // uninstaller-path.txt at setup end - Inno renames unins00N.exe pairs when an
+                // old one is locked, so the file beats guessing unins000.exe.
                 var exeDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
-                var unins = Path.Combine(exeDirectory, "unins000.exe");
-                if (!File.Exists(unins))
+                var unins = ResolveUninstallerPath(exeDirectory);
+                if (unins == null)
                 {
-                    Logging.Info("--uninstall: unins000.exe not found next to the exe (portable or non-setup copy); nothing to do");
+                    Logging.Info("--uninstall: no uninstaller found (portable or non-setup copy); nothing to do");
                     Shutdown(0);
                     return;
                 }

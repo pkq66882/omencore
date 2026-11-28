@@ -118,15 +118,16 @@ begin
 end;
 
 // The Inno uninstaller renders every message (confirmation title/body, progress pages) in the
-// language of the LAST INSTALL - that choice is frozen into unins000.dat when setup runs, so
+// language of the LAST INSTALL - that choice is frozen into unins00N.dat when setup runs, so
 // it can never follow a later in-app language change (verified live: registry value edited
 // to a different language, unins000.exe still rendered in the install-time language). Route
 // the Add/Remove-Programs entry through the app instead: "OmenCore.exe --uninstall" shows the
 // confirmation fully in the app's current language (title, body, and buttons drawn by the
-// app), then runs unins000.exe /VERYSILENT - no prompt, no visible pages, so nothing
-// language-dependent is ever shown. QuietUninstallString keeps pointing at unins000.exe for
-// tooling that uninstalls without prompts. The entry is located by its UninstallString (the
-// standard Inno uninstaller path), so the AppId's brace-escaping anatomy is never hardcoded.
+// app), then runs the uninstaller silently - no prompt, no visible pages, so nothing
+// language-dependent is ever shown. QuietUninstallString keeps pointing at the raw Inno
+// uninstaller for tooling that uninstalls without prompts. The entry is located by its
+// UninstallString (any unins00N exe, since Inno renames locked ones), so the AppId's
+// brace-escaping anatomy is never hardcoded.
 procedure RewriteUninstallEntryForAppLanguage;
 var
   Names: TArrayOfString;
@@ -140,7 +141,7 @@ begin
     if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
         'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'UninstallString', Uninstall) then
       Continue;
-    if Pos('unins000.exe', Uninstall) = 0 then
+    if Pos('unins', Lowercase(Uninstall)) = 0 then
       Continue;
     RegWriteStringValue(HKEY_LOCAL_MACHINE,
       'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'UninstallString',
@@ -157,8 +158,19 @@ begin
   begin
     SeedPath := ExpandConstant('{app}\installer-language.txt');
     SaveStringToFile(SeedPath, InstallerAppLanguage + #13#10, False);
-    RewriteUninstallEntryForAppLanguage;
   end;
+end;
+
+// Runs after setup fully unwinds - after Inno generated unins00N.exe and wrote the uninstall
+// registry entry, both of which happen later than ssPostInstall (verified live: a rewrite in
+// CurStepChanged scanned the PREVIOUS install's entry and was then overwritten by Inno). Inno
+// renames the previous uninstaller (unins000 -> unins001...) when an entry is locked, so the
+// app must not guess "unins000.exe": the actual path is written to {app}\uninstaller-path.txt
+// for RunUninstallHandoff, and the ARP entry is rewritten here, once the final values exist.
+procedure DeinitializeSetup();
+begin
+  SaveStringToFile(ExpandConstant('{app}\uninstaller-path.txt'), ExpandConstant('{uninstallexe}') + #13#10, False);
+  RewriteUninstallEntryForAppLanguage;
 end;
 
 
