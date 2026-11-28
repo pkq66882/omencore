@@ -394,11 +394,18 @@ namespace OmenCore
 
             // ARP-uninstall handoff. Also before the single-instance check: the entry point must
             // answer even while the main app is already running. See RunUninstallHandoff.
+            // base.OnStartup is kept (unlike --restore-fans) because the confirmation dialog
+            // below needs the message pump it starts. No StartupUri exists in App.xaml, so the
+            // shell window is never built here regardless.
             if (e.Args.Any(a => string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase)))
             {
                 base.OnStartup(e);
                 Logging.Initialize();
-                RunUninstallHandoff();
+                // RunUninstallHandoff shows a modal dialog: it must run ON the started message
+                // pump, not inside OnStartup (a ShowDialog issued there blocks before the pump
+                // ever starts and the window never appears - observed live). Shutdown comes
+                // from inside the handoff once the dialog closes.
+                Dispatcher.BeginInvoke(new Action(RunUninstallHandoff));
                 return;
             }
 
