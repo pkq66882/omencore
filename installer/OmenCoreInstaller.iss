@@ -135,7 +135,11 @@ var
   Uninstall: String;
 begin
   if not RegGetSubkeyNames(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', Names) then
+  begin
+    Log('ARP rewrite: RegGetSubkeyNames failed');
     Exit;
+  end;
+  Log('ARP rewrite: scanning ' + IntToStr(GetArrayLength(Names)) + ' uninstall entries');
   for I := 0 to GetArrayLength(Names) - 1 do
   begin
     if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
@@ -143,6 +147,9 @@ begin
       Continue;
     if Pos('unins', Lowercase(Uninstall)) = 0 then
       Continue;
+    if Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Uninstall)) = 0 then
+      Continue;
+    Log('ARP rewrite: updating entry ' + Names[I] + ' (was: ' + Uninstall + ')');
     RegWriteStringValue(HKEY_LOCAL_MACHINE,
       'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'UninstallString',
       ExpandConstant('"{app}\{#MyAppExeName}" --uninstall'));
