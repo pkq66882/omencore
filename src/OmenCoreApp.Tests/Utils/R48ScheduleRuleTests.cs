@@ -11,10 +11,13 @@ namespace OmenCoreApp.Tests.Utils
     /// <summary>
     /// R48 regression tests for the two schedule modules.
     ///
-    /// 1) <see cref="ScheduleRuleCompat"/>: the schedule-rule dropdowns used to persist the
-    ///    localized display name (zh/ru/tr) where upstream en persisted the key. Loading such a
-    ///    config must re-normalize the value to the canonical key so the rule keeps working and
-    ///    the diagnostics export never receives a localized mode name.
+    /// 1) <see cref="ScheduleRuleCompat"/>: upstream bound the schedule dropdowns with
+    ///    SelectedValue against inline ComboBoxItem content and a hardcoded option list that
+    ///    named presets no config carries ("Silent"/"Gaming"/"Extreme"), so a saved choice could
+    ///    not be resolved and the row fell back to the default mode after a restart. The
+    ///    dropdowns are now data-driven; this compat layer maps the old labels (zh/ru/tr
+    ///    included) onto the names that exist in config, and these tests pin that every
+    ///    normalized value is a real preset/mode name.
     /// 2) Default rule names: the stock name shown in the editor is localized, while the value
     ///    persisted into config.json stays canonical English ("New automation rule" / "New Rule").
     /// </summary>
