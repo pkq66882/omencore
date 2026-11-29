@@ -1026,8 +1026,12 @@ namespace OmenCore.ViewModels
         /// preset carries (defaults are Quiet/Balanced/Performance/Turbo|Max), so a saved choice
         /// could never be restored.
         /// </summary>
+        // The fan list also carries the built-in "Auto" preset (FanService applies it at
+        // runtime; it is not persisted in config.FanPresets) because a new rule's stock value
+        // is "Auto" and the row must show it instead of an empty box.
         public System.Collections.Generic.IReadOnlyList<string> ScheduleFanPresetOptions =>
-            BuildScheduleTokenOptions(_config.FanPresets?.Select(p => p.Name));
+            BuildScheduleTokenOptions(new[] { "Auto" }.Concat(
+                _config.FanPresets?.Select(p => p.Name) ?? System.Linq.Enumerable.Empty<string>()));
 
         /// <summary>Same as <see cref="ScheduleFanPresetOptions"/>, for performance modes.</summary>
         public System.Collections.Generic.IReadOnlyList<string> SchedulePerformanceModeOptions =>

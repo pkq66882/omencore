@@ -106,31 +106,83 @@ namespace OmenCoreApp.Tests.Utils
         }
 
         [Fact]
+        public void SavedMode_FromRule_ResolvesBackToItself_AfterRestart()
+        {
+            // The startup path resolves LastPerformanceModeName by exact (case-insensitive) name.
+            // Every mode name a rule can now write must resolve back to itself; this is the
+            // deterministic half of the "save -> restart" chain.
+            var defaults = OmenCore.Services.DefaultConfiguration.Create();
+            foreach (var mode in defaults.PerformanceModes)
+            {
+                var resolved = MainViewModel.ResolveInitialPerformanceModeForDisplay(defaults.PerformanceModes, mode.Name);
+                resolved.Should().NotBeNull();
+                resolved!.Name.Should().Be(mode.Name);
+            }
+        }
+
+        [Fact]
+        public void LegacySilentMode_WouldHaveFallenBackToBalanced()
+        {
+            // Documents the defect zhichu found: "Silent" is not a mode name, so the resolver
+            // silently fell back to Balanced. The compat table now maps it to Quiet, and this
+            // test keeps the reason visible if resolution semantics ever change.
+            var defaults = OmenCore.Services.DefaultConfiguration.Create();
+
+            MainViewModel.ResolveInitialPerformanceModeForDisplay(defaults.PerformanceModes, "Silent")!.Name
+                .Should().Be("Balanced");
+
+            var legacy = new ScheduleRule { PerformanceMode = "Silent" };
+            ScheduleRuleCompat.NormalizeLegacyDisplayValues(legacy);
+            MainViewModel.ResolveInitialPerformanceModeForDisplay(defaults.PerformanceModes, legacy.PerformanceMode)!.Name
+                .Should().Be("Quiet");
+        }
+
+        [Fact]
         public void NormalizedValues_ExistInTheShippedPresetLists()
         {
-            // The shipped names (DefaultConfiguration): fan presets Quiet/Balanced/Performance/Max,
-            // performance modes Quiet/Balanced/Performance/Turbo. A normalized value must be
-            // resolvable there, otherwise the rule silently falls back at restart (#zhichu R48).
-            string[] fanPresets = { "Quiet", "Balanced", "Performance", "Max" };
-            string[] performanceModes = { "Quiet", "Balanced", "Performance", "Turbo" };
-            string[] legacy = { "静音", "平衡", "狂暴", "极速", "银幕", "Тихий", "Sessiz" };
+            // Read the real shipped configuration instead of a hardcoded copy, and assert every
+            // legacy label resolves to a name that is actually there. This is what fails if an
+            // alias maps to a non-existent preset (the "Silent" regression zhichu found).
+            var defaults = OmenCore.Services.DefaultConfiguration.Create();
+            var fanNames = defaults.FanPresets.Select(p => p.Name).ToList();
+            var modeNames = defaults.PerformanceModes.Select(m => m.Name).ToList();
 
-            foreach (var value in legacy)
+            string[] fanLegacy =
             {
-                var rule = new ScheduleRule { FanPreset = value, PerformanceMode = value };
+                "静音", "平衡", "狂暴", "最大", "极致", "游戏",
+                "Тихий", "Максимум", "Экстремальный", "Sessiz", "Maksimum", "Aşırı", "silent", "SILENT",
+            };
+            foreach (var value in fanLegacy)
+            {
+                var rule = new ScheduleRule { FanPreset = value };
                 ScheduleRuleCompat.NormalizeLegacyDisplayValues(rule);
 
-                // "" (no change) is always acceptable; anything else must be a real preset name or
-                // pass through untouched (unknown value, which the caller keeps as-is).
-                if (rule.FanPreset.Length > 0 && ScheduleRuleCompat.FanPresetKeys.Contains(rule.FanPreset))
+                if (rule.FanPreset.Length == 0 || rule.FanPreset == "Auto")
                 {
-                    fanPresets.Should().Contain(rule.FanPreset);
+                    continue; // "no change", or the runtime built-in Auto preset (not in config)
                 }
 
-                if (rule.PerformanceMode.Length > 0 && ScheduleRuleCompat.PerformanceModeKeys.Contains(rule.PerformanceMode))
+                fanNames.Should().Contain(rule.FanPreset,
+                    $"fan preset '{value}' must normalize to a configured preset name");
+            }
+
+            string[] modeLegacy =
+            {
+                "静音", "平衡", "狂暴", "极速",
+                "Тихий", "Производительность", "Sessiz", "Performans", "silent",
+            };
+            foreach (var value in modeLegacy)
+            {
+                var rule = new ScheduleRule { PerformanceMode = value };
+                ScheduleRuleCompat.NormalizeLegacyDisplayValues(rule);
+
+                if (rule.PerformanceMode.Length == 0)
                 {
-                    performanceModes.Should().Contain(rule.PerformanceMode);
+                    continue;
                 }
+
+                modeNames.Should().Contain(rule.PerformanceMode,
+                    $"performance mode '{value}' must normalize to a configured mode name");
             }
         }
 

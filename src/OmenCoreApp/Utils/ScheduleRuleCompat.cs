@@ -3,14 +3,16 @@ using System.Collections.Generic;
 namespace OmenCore.Utils
 {
     /// <summary>
-    /// Compatibility for ScheduleRule dropdown values persisted before the display/value split.
-    /// The schedule-rule ComboBoxes used to bind their localized display names straight into
-    /// FanPreset/PerformanceMode (SelectedValue on ComboBoxItem.Content), so a zh/ru/tr session
-    /// persisted the localized label ("静音"/"Тихий"/…) where upstream en persisted the key
-    /// ("Silent"). The dropdowns now carry the key on ComboBoxItem.Tag, and this migrator
-    /// re-normalizes legacy display-name values back to their keys on load. Values that match
-    /// no known alias are kept verbatim (forward compatibility with future upstream keys);
-    /// the empty string means "no change" and always passes through untouched.
+    /// Compatibility for ScheduleRule dropdown values.
+    ///
+    /// Upstream bound the schedule dropdowns with <c>SelectedValue</c> against inline
+    /// <c>ComboBoxItem.Content</c> and a hardcoded option list that named presets no config
+    /// carries ("Silent"/"Gaming"/"Extreme" for fans; a bare "Silent" mode), so a saved choice
+    /// could not be resolved and the row fell back to the default mode after a restart. The
+    /// dropdowns are now data-driven (real config names) and value-bound; this migrator maps the
+    /// old UI labels (and their zh/ru/tr translations, e.g. 静音/Тихий/Sessiz) onto the names
+    /// that actually exist in config.json. Unknown values are kept verbatim so user-renamed
+    /// presets survive, and the empty string ("no change") always passes through untouched.
     /// </summary>
     public static class ScheduleRuleCompat
     {
@@ -33,9 +35,9 @@ namespace OmenCore.Utils
             ["自动"] = "Auto", ["静音"] = "Quiet", ["游戏"] = "Performance", ["极致"] = "Max",
             ["最大"] = "Max", ["平衡"] = "Balanced", ["狂暴"] = "Performance",
             ["авто"] = "Auto", ["тихий"] = "Quiet", ["игровой"] = "Performance", ["экстремальный"] = "Max",
-            ["макс"] = "Max", ["сбалансированный"] = "Balanced", ["производительность"] = "Performance",
+            ["макс"] = "Max", ["максимум"] = "Max", ["сбалансированный"] = "Balanced", ["производительность"] = "Performance",
             ["otomatik"] = "Auto", ["sessiz"] = "Quiet", ["oyun"] = "Performance", ["uç"] = "Max",
-            ["maks"] = "Max", ["dengeli"] = "Balanced", ["performans"] = "Performance",
+            ["maks"] = "Max", ["maksimum"] = "Max", ["aşırı"] = "Max", ["dengeli"] = "Balanced", ["performans"] = "Performance",
         };
 
         private static readonly Dictionary<string, string> PerformanceModeAliases = new(StringComparer.OrdinalIgnoreCase)
