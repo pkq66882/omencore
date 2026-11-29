@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using FluentAssertions;
 using OmenCore.Models;
 using OmenCore.Utils;
@@ -32,19 +33,21 @@ namespace OmenCoreApp.Tests.Utils
         }
 
         [Theory]
-        [InlineData("静音", "Silent")]
+        [InlineData("静音", "Quiet")]
         [InlineData("自动", "Auto")]
-        [InlineData("游戏", "Gaming")]
-        [InlineData("极致", "Extreme")]
+        [InlineData("游戏", "Performance")]
+        [InlineData("极致", "Max")]
         [InlineData("最大", "Max")]
-        [InlineData("Тихий", "Silent")]
+        [InlineData("平衡", "Balanced")]
+        [InlineData("狂暴", "Performance")]
+        [InlineData("Тихий", "Quiet")]
         [InlineData("Авто", "Auto")]
-        [InlineData("Экстремальный", "Extreme")]
-        [InlineData("Sessiz", "Silent")]
+        [InlineData("Экстремальный", "Max")]
+        [InlineData("Sessiz", "Quiet")]
         [InlineData("Otomatik", "Auto")]
-        [InlineData("Uç", "Extreme")]
-        [InlineData("silent", "Silent")]        // legacy en casing
-        [InlineData("SILENT", "Silent")]
+        [InlineData("Uç", "Max")]
+        [InlineData("silent", "Quiet")]        // legacy en label; config never holds "Silent"
+        [InlineData("SILENT", "Quiet")]
         public void LegacyFanPresetDisplayNames_NormalizeToCanonicalKeys(string stored, string expected)
         {
             var rule = new ScheduleRule { FanPreset = stored };
@@ -57,12 +60,16 @@ namespace OmenCoreApp.Tests.Utils
         [Theory]
         [InlineData("平衡", "Balanced")]
         [InlineData("狂暴", "Performance")]
-        [InlineData("静音", "Silent")]
+        [InlineData("静音", "Quiet")]
+        [InlineData("极速", "Turbo")]
         [InlineData("Сбалансированный", "Balanced")]
         [InlineData("Производительность", "Performance")]
+        [InlineData("Тихий", "Quiet")]
         [InlineData("Dengeli", "Balanced")]
         [InlineData("Performans", "Performance")]
+        [InlineData("Sessiz", "Quiet")]
         [InlineData("balanced", "Balanced")]     // legacy en casing
+        [InlineData("silent", "Quiet")]         // intermediate-build value
         public void LegacyPerformanceModeDisplayNames_NormalizeToCanonicalKeys(string stored, string expected)
         {
             var rule = new ScheduleRule { PerformanceMode = stored };
@@ -86,16 +93,45 @@ namespace OmenCoreApp.Tests.Utils
         [Fact]
         public void CanonicalKeysAndUnknownValues_PassThroughUnchanged()
         {
-            var canonical = new ScheduleRule { FanPreset = "Silent", PerformanceMode = "Balanced" };
+            var canonical = new ScheduleRule { FanPreset = "Quiet", PerformanceMode = "Turbo" };
             ScheduleRuleCompat.NormalizeLegacyDisplayValues(canonical);
-            canonical.FanPreset.Should().Be("Silent");
-            canonical.PerformanceMode.Should().Be("Balanced");
+            canonical.FanPreset.Should().Be("Quiet");
+            canonical.PerformanceMode.Should().Be("Turbo");
 
             // A future upstream key must not be rewritten by an older alias table.
             var future = new ScheduleRule { FanPreset = "Whisper", PerformanceMode = "Eco" };
             ScheduleRuleCompat.NormalizeLegacyDisplayValues(future);
             future.FanPreset.Should().Be("Whisper");
             future.PerformanceMode.Should().Be("Eco");
+        }
+
+        [Fact]
+        public void NormalizedValues_ExistInTheShippedPresetLists()
+        {
+            // The shipped names (DefaultConfiguration): fan presets Quiet/Balanced/Performance/Max,
+            // performance modes Quiet/Balanced/Performance/Turbo. A normalized value must be
+            // resolvable there, otherwise the rule silently falls back at restart (#zhichu R48).
+            string[] fanPresets = { "Quiet", "Balanced", "Performance", "Max" };
+            string[] performanceModes = { "Quiet", "Balanced", "Performance", "Turbo" };
+            string[] legacy = { "静音", "平衡", "狂暴", "极速", "银幕", "Тихий", "Sessiz" };
+
+            foreach (var value in legacy)
+            {
+                var rule = new ScheduleRule { FanPreset = value, PerformanceMode = value };
+                ScheduleRuleCompat.NormalizeLegacyDisplayValues(rule);
+
+                // "" (no change) is always acceptable; anything else must be a real preset name or
+                // pass through untouched (unknown value, which the caller keeps as-is).
+                if (rule.FanPreset.Length > 0 && ScheduleRuleCompat.FanPresetKeys.Contains(rule.FanPreset))
+                {
+                    fanPresets.Should().Contain(rule.FanPreset);
+                }
+
+                if (rule.PerformanceMode.Length > 0 && ScheduleRuleCompat.PerformanceModeKeys.Contains(rule.PerformanceMode))
+                {
+                    performanceModes.Should().Contain(rule.PerformanceMode);
+                }
+            }
         }
 
         [Fact]

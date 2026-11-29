@@ -3439,30 +3439,26 @@
                                                             <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Time}" Text="{Binding TriggerTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                                                      Style="{StaticResource ModernTextBox}" FontSize="11" Width="50" Padding="4,2"/>
                                                             <TextBlock Text="{x:Static loc:Strings.SettingsView_Fan}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                                                            <!-- Tag = persisted canonical key, Content = localized label. SelectedValuePath="Tag"
-                                                                 makes the binding store the key ("Silent"/"Auto"/...) instead of the localized
-                                                                 display name, which zh/ru/tr used to persist. Legacy localized values are
-                                                                 re-normalized on load by ScheduleRuleCompat. -->
-                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Fan}" SelectedValuePath="Tag" SelectedValue="{Binding FanPreset, Mode=TwoWay}" Width="90" FontSize="11"
-                                                                      Style="{StaticResource ModernComboBox}">
-                                                                <ComboBoxItem Tag="Auto" Content="{x:Static loc:Strings.FanPreset_Auto}"/>
-                                                                <ComboBoxItem Tag="Silent" Content="{x:Static loc:Strings.FanPreset_Quiet}"/>
-                                                                <ComboBoxItem Tag="Gaming" Content="{x:Static loc:Strings.FanPreset_Gaming}"/>
-                                                                <ComboBoxItem Tag="Extreme" Content="{x:Static loc:Strings.FanPreset_Extreme}"/>
-                                                                <ComboBoxItem Tag="Max" Content="{x:Static loc:Strings.FanPreset_Max}"/>
-                                                            </ComboBox>
+                                                            <!-- Items are the preset names actually configured in config.json (plus a
+                                                                 leading "" = "no change"), rendered localized by the shared templates.
+                                                                 Data-driven on purpose: inline ComboBoxItems used to offer names such as
+                                                                 "Silent"/"Gaming" that no preset carries, so a saved choice could never be
+                                                                 restored. Legacy localized values are re-normalized on load
+                                                                 (ScheduleRuleCompat). -->
+                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Fan}" Width="90" FontSize="11"
+                                                                      Style="{StaticResource ModernComboBox}"
+                                                                      ItemsSource="{Binding DataContext.ScheduleFanPresetOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                      ItemTemplate="{StaticResource FanPresetItemTemplate}"
+                                                                      SelectedItem="{Binding FanPreset, Mode=TwoWay}"/>
                                                             <TextBlock Text="{x:Static loc:Strings.SettingsView_Mode}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                                                            <!-- The empty-Tag item is the persisted "no change" state (upstream
-                                                                 PerformanceMode default ""), surfaced with a meaningful label instead of a
-                                                                 blank entry. It is never removed: the empty value is the default and the
+                                                            <!-- The leading "" item is the persisted "no change" state (view model
+                                                                 default), shown as "Not set"; it is never removed because it is also the
                                                                  clear state. -->
-                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Mode}" SelectedValuePath="Tag" SelectedValue="{Binding PerformanceMode, Mode=TwoWay}" Width="100" FontSize="11"
-                                                                      Style="{StaticResource ModernComboBox}">
-                                                                <ComboBoxItem Tag="" Content="{x:Static loc:Strings.Settings_NotSet}"/>
-                                                                <ComboBoxItem Tag="Balanced" Content="{x:Static loc:Strings.AdvancedView_Balanced}"/>
-                                                                <ComboBoxItem Tag="Performance" Content="{x:Static loc:Strings.AdvancedView_Performance}"/>
-                                                                <ComboBoxItem Tag="Silent" Content="{x:Static loc:Strings.FanPreset_Quiet}"/>
-                                                            </ComboBox>
+                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Mode}" Width="100" FontSize="11"
+                                                                      Style="{StaticResource ModernComboBox}"
+                                                                      ItemsSource="{Binding DataContext.SchedulePerformanceModeOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                      ItemTemplate="{StaticResource PerfModeItemTemplate}"
+                                                                      SelectedItem="{Binding PerformanceMode, Mode=TwoWay}"/>
                                                         </StackPanel>
                                                     </StackPanel>
                                                     <!-- Remove button -->

@@ -1018,6 +1018,42 @@ namespace OmenCore.ViewModels
         public string[] FanPresetOptions => new[] { "Auto", "Quiet", "Extreme", "Max" };
         public string[] PerformanceModeOptions => new[] { "Silent", "Balanced", "Performance", "Turbo" };
 
+        /// <summary>
+        /// Options for the schedule-rule dropdowns: the presets/modes actually configured in
+        /// config.json, plus the leading "no change" entry. Driven by data instead of a hardcoded
+        /// list, so a stored value always resolves to a real preset name. The previous inline
+        /// ComboBoxItems offered names like "Silent"/"Gaming" that no performance mode or fan
+        /// preset carries (defaults are Quiet/Balanced/Performance/Turbo|Max), so a saved choice
+        /// could never be restored.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<string> ScheduleFanPresetOptions =>
+            BuildScheduleTokenOptions(_config.FanPresets?.Select(p => p.Name));
+
+        /// <summary>Same as <see cref="ScheduleFanPresetOptions"/>, for performance modes.</summary>
+        public System.Collections.Generic.IReadOnlyList<string> SchedulePerformanceModeOptions =>
+            BuildScheduleTokenOptions(_config.PerformanceModes?.Select(m => m.Name));
+
+        private static System.Collections.Generic.IReadOnlyList<string> BuildScheduleTokenOptions(
+            System.Collections.Generic.IEnumerable<string?>? names)
+        {
+            // "" first = the "no change" entry; configured names keep their order, blanks and
+            // case-duplicates are dropped.
+            var list = new System.Collections.Generic.List<string> { string.Empty };
+            if (names != null)
+            {
+                foreach (var name in names)
+                {
+                    if (!string.IsNullOrWhiteSpace(name) &&
+                        !list.Exists(existing => string.Equals(existing, name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        list.Add(name);
+                    }
+                }
+            }
+
+            return list;
+        }
+
         private string _currentPowerStatus = "Unknown";
         public string CurrentPowerStatus
         {

@@ -14,28 +14,37 @@ namespace OmenCore.Utils
     /// </summary>
     public static class ScheduleRuleCompat
     {
-        /// <summary>Canonical fan preset keys (upstream default "Auto").</summary>
-        public static readonly string[] FanPresetKeys = { "Auto", "Silent", "Gaming", "Extreme", "Max" };
+        /// <summary>
+        /// Names that are already canonical in config.json and must pass through untouched
+        /// (the shipped presets; the empty "no change" value is handled before this table).
+        /// </summary>
+        public static readonly string[] FanPresetKeys = { "Quiet", "Balanced", "Performance", "Max" };
 
-        /// <summary>Canonical performance mode keys (upstream en display names).</summary>
-        public static readonly string[] PerformanceModeKeys = { "Balanced", "Performance", "Silent" };
+        /// <summary>Canonical performance mode names as shipped in config.json.</summary>
+        public static readonly string[] PerformanceModeKeys = { "Quiet", "Balanced", "Performance", "Turbo" };
 
-        // Display-name aliases per language as shipped in Strings.zh/.ru/.tr.resx; en display
-        // names equal the keys themselves and are covered by the case-insensitive key match.
+        // Legacy UI labels (and their zh/ru/tr translations) mapped to the canonical names above.
+        // Fan presets and performance modes share the quiet label ("静音"), which resolves to
+        // "Quiet" in both namespaces - the config never contains "Silent", so it is an alias
+        // here, not a key. Unknown values still pass through, so user-renamed presets survive.
         private static readonly Dictionary<string, string> FanPresetAliases = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["auto"] = "Auto", ["silent"] = "Silent", ["gaming"] = "Gaming", ["extreme"] = "Extreme", ["max"] = "Max",
-            ["自动"] = "Auto", ["静音"] = "Silent", ["游戏"] = "Gaming", ["极致"] = "Extreme", ["最大"] = "Max",
-            ["авто"] = "Auto", ["тихий"] = "Silent", ["игровой"] = "Gaming", ["экстремальный"] = "Extreme", ["макс"] = "Max",
-            ["otomatik"] = "Auto", ["sessiz"] = "Silent", ["oyun"] = "Gaming", ["uç"] = "Extreme", ["maks"] = "Max",
+            ["auto"] = "Auto", ["silent"] = "Quiet", ["gaming"] = "Performance", ["extreme"] = "Max",
+            ["自动"] = "Auto", ["静音"] = "Quiet", ["游戏"] = "Performance", ["极致"] = "Max",
+            ["最大"] = "Max", ["平衡"] = "Balanced", ["狂暴"] = "Performance",
+            ["авто"] = "Auto", ["тихий"] = "Quiet", ["игровой"] = "Performance", ["экстремальный"] = "Max",
+            ["макс"] = "Max", ["сбалансированный"] = "Balanced", ["производительность"] = "Performance",
+            ["otomatik"] = "Auto", ["sessiz"] = "Quiet", ["oyun"] = "Performance", ["uç"] = "Max",
+            ["maks"] = "Max", ["dengeli"] = "Balanced", ["performans"] = "Performance",
         };
 
         private static readonly Dictionary<string, string> PerformanceModeAliases = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["balanced"] = "Balanced", ["performance"] = "Performance", ["silent"] = "Silent",
-            ["平衡"] = "Balanced", ["狂暴"] = "Performance", ["静音"] = "Silent",
-            ["сбалансированный"] = "Balanced", ["производительность"] = "Performance", ["тихий"] = "Silent",
-            ["dengeli"] = "Balanced", ["performans"] = "Performance", ["sessiz"] = "Silent",
+            ["silent"] = "Quiet",
+            ["静音"] = "Quiet", ["平衡"] = "Balanced", ["狂暴"] = "Performance", ["极速"] = "Turbo",
+            ["тихий"] = "Quiet", ["сбалансированный"] = "Balanced",
+            ["производительность"] = "Performance", ["турбо"] = "Turbo",
+            ["sessiz"] = "Quiet", ["dengeli"] = "Balanced", ["performans"] = "Performance",
         };
 
         /// <summary>
