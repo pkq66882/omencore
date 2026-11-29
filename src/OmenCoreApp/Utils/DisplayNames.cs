@@ -152,6 +152,42 @@ namespace OmenCore.Utils
             var s => s ?? string.Empty
         };
 
+        /// <summary>
+        /// Localized display for the stock name of a newly created rule. The name is persisted
+        /// into config.json, so the stored value stays the canonical upstream English
+        /// ("New automation rule" / "New Rule") and only the text shown in the editor is
+        /// localized. Anything the user typed passes through untouched, and configs written in
+        /// either form keep working (see <see cref="DefaultRuleNameToCanonical"/>).
+        /// </summary>
+        public static string DefaultRuleName(string? value, string? kind) => kind switch
+        {
+            "AutomationRule" when string.Equals(value, "New automation rule", StringComparison.Ordinal)
+                => Strings.DefaultName_AutomationRule,
+            "ScheduleRule" when string.Equals(value, "New Rule", StringComparison.Ordinal)
+                => Strings.DefaultName_ScheduleRule,
+            _ => value ?? string.Empty
+        };
+
+        /// <summary>
+        /// Inverse of <see cref="DefaultRuleName"/>: while the editor still holds the localized
+        /// stock name, persist the canonical English; otherwise keep exactly what the user typed
+        /// (their own text is user data, like any other rule name).
+        /// </summary>
+        public static string DefaultRuleNameToCanonical(string? value, string? kind)
+        {
+            if (kind == "AutomationRule" && string.Equals(value, Strings.DefaultName_AutomationRule, StringComparison.Ordinal))
+            {
+                return "New automation rule";
+            }
+
+            if (kind == "ScheduleRule" && string.Equals(value, Strings.DefaultName_ScheduleRule, StringComparison.Ordinal))
+            {
+                return "New Rule";
+            }
+
+            return value ?? string.Empty;
+        }
+
         /// <summary>Localizes automation rule validation messages; unknown text passes through.</summary>
         public static string AutomationError(string? error) => error switch
         {
@@ -816,6 +852,19 @@ namespace OmenCore.Utils
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
             => throw new NotSupportedException();
+    }
+
+    /// Shows the localized stock name of a new rule in its editable text box while the bound
+    /// value (persisted to config.json) stays canonical English; on edit, the localized stock
+    /// name converts back to the canonical default and anything else is kept as typed.
+    /// ConverterParameter: "AutomationRule" or "ScheduleRule".
+    public class DefaultRuleNameDisplayConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+            => DisplayNames.DefaultRuleName(value as string, parameter as string);
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => DisplayNames.DefaultRuleNameToCanonical(value as string, parameter as string);
     }
 
     /// Localized bloatware category for the list column; the enum itself is unchanged.

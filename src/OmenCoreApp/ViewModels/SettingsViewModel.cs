@@ -258,9 +258,13 @@ namespace OmenCore.ViewModels
                 }
             });
 
-            // Load schedule rules from config
+            // Load schedule rules from config; legacy display-name values ("静音"/"Тихий"/…)
+            // persisted before the display/value split are re-normalized to canonical keys.
             foreach (var rule in _config.ScheduleRules)
+            {
+                OmenCore.Utils.ScheduleRuleCompat.NormalizeLegacyDisplayValues(rule);
                 ScheduleRules.Add(rule);
+            }
 
             foreach (var rule in _config.AutomationRules)
             {
@@ -5109,6 +5113,7 @@ namespace OmenCore.ViewModels
                         OnPropertyChanged(nameof(IsWiFiTrigger));
                         OnPropertyChanged(nameof(IsLidTrigger));
                         OnPropertyChanged(nameof(ValidationMessage));
+                        OnPropertyChanged(nameof(IsRuleValid));
                     }
                 }
             }
@@ -5141,6 +5146,14 @@ namespace OmenCore.ViewModels
                 AutomationRuleSchemaValidator.TryValidate(ToAutomationRule(), out var error)
                     ? Strings.Automation_ValidationReady
                     : DisplayNames.AutomationError(error);
+
+            /// <summary>
+            /// Canonical validity flag for the XAML state triggers. They used to compare
+            /// <see cref="ValidationMessage"/> against the English literal "Ready", which never
+            /// matches once that message is localized ("就绪"), so a valid rule kept the red
+            /// error styling under zh/ru/tr. State is derived here; the text stays display-only.
+            /// </summary>
+            public bool IsRuleValid => AutomationRuleSchemaValidator.TryValidate(ToAutomationRule(), out _);
 
             public AutomationRule ToAutomationRule()
             {
@@ -5231,6 +5244,7 @@ namespace OmenCore.ViewModels
                 if (SetProperty(ref field, value))
                 {
                     OnPropertyChanged(nameof(ValidationMessage));
+                        OnPropertyChanged(nameof(IsRuleValid));
                 }
             }
         }

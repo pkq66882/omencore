@@ -11620,4 +11620,10 @@
   <data name="Uninstall_No" xml:space="preserve">
     <value>否(_N)</value>
   </data>
+  <data name="DefaultName_AutomationRule" xml:space="preserve">
+    <value>新建自动化规则</value>
+  </data>
+  <data name="DefaultName_ScheduleRule" xml:space="preserve">
+    <value>新建定时方案</value>
+  </data>
 </root>

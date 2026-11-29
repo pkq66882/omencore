@@ -53,6 +53,7 @@
             <local:BloatwareTypeDisplayConverter x:Key="BloatwareTypeDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:DiagnosticTextDisplayConverter x:Key="DiagnosticTextDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:AutomationTriggerDisplayConverter x:Key="AutomationTriggerDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
+            <local:DefaultRuleNameDisplayConverter x:Key="DefaultRuleNameDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <DataTemplate x:Key="AutomationTriggerItemTemplate">
                 <TextBlock Text="{Binding Converter={StaticResource AutomationTriggerDisplay}}"/>
             </DataTemplate>

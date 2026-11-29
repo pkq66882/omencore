@@ -4251,5 +4251,10 @@ namespace OmenCore.Localization
     public static string Uninstall_ConfirmBody => Get(nameof(Uninstall_ConfirmBody));
     public static string Uninstall_Yes => Get(nameof(Uninstall_Yes));
     public static string Uninstall_No => Get(nameof(Uninstall_No));
+
+    // Display-only localized defaults for newly created rule names (the persisted value stays
+    // canonical English; see Utils/DisplayNames.DefaultRuleName).
+    public static string DefaultName_AutomationRule => Get(nameof(DefaultName_AutomationRule));
+    public static string DefaultName_ScheduleRule => Get(nameof(DefaultName_ScheduleRule));
     }
 }

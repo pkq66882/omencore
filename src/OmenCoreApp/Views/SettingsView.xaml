@@ -3432,32 +3432,39 @@
 
                                                     <!-- Rule name + time -->
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_RuleName}" Text="{Binding RuleName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                        <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_RuleName}" Text="{Binding RuleName, Mode=TwoWay, UpdateSourceTrigger=LostFocus, Converter={StaticResource DefaultRuleNameDisplay}, ConverterParameter=ScheduleRule}"
                                                                  Style="{StaticResource ModernTextBox}" FontSize="13" FontWeight="SemiBold" Padding="4,2"/>
                                                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                             <TextBlock Text="{x:Static loc:Strings.SettingsView_Time}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                                             <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Time}" Text="{Binding TriggerTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                                                      Style="{StaticResource ModernTextBox}" FontSize="11" Width="50" Padding="4,2"/>
                                                             <TextBlock Text="{x:Static loc:Strings.SettingsView_Fan}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Fan}" SelectedValue="{Binding FanPreset, Mode=TwoWay}" Width="90" FontSize="11"
+                                                            <!-- Tag = persisted canonical key, Content = localized label. SelectedValuePath="Tag"
+                                                                 makes the binding store the key ("Silent"/"Auto"/...) instead of the localized
+                                                                 display name, which zh/ru/tr used to persist. Legacy localized values are
+                                                                 re-normalized on load by ScheduleRuleCompat. -->
+                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Fan}" SelectedValuePath="Tag" SelectedValue="{Binding FanPreset, Mode=TwoWay}" Width="90" FontSize="11"
                                                                       Style="{StaticResource ModernComboBox}">
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Auto}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Silent}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Gaming}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Extreme}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Max}"/>
+                                                                <ComboBoxItem Tag="Auto" Content="{x:Static loc:Strings.FanPreset_Auto}"/>
+                                                                <ComboBoxItem Tag="Silent" Content="{x:Static loc:Strings.FanPreset_Quiet}"/>
+                                                                <ComboBoxItem Tag="Gaming" Content="{x:Static loc:Strings.FanPreset_Gaming}"/>
+                                                                <ComboBoxItem Tag="Extreme" Content="{x:Static loc:Strings.FanPreset_Extreme}"/>
+                                                                <ComboBoxItem Tag="Max" Content="{x:Static loc:Strings.FanPreset_Max}"/>
                                                             </ComboBox>
                                                             <TextBlock Text="{x:Static loc:Strings.SettingsView_Mode}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Mode}" SelectedValue="{Binding PerformanceMode, Mode=TwoWay}" Width="100" FontSize="11"
+                                                            <!-- The empty-Tag item is the persisted "no change" state (upstream
+                                                                 PerformanceMode default ""), surfaced with a meaningful label instead of a
+                                                                 blank entry. It is never removed: the empty value is the default and the
+                                                                 clear state. -->
+                                                            <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Mode}" SelectedValuePath="Tag" SelectedValue="{Binding PerformanceMode, Mode=TwoWay}" Width="100" FontSize="11"
                                                                       Style="{StaticResource ModernComboBox}">
-                                                                <ComboBoxItem Content=""/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.AdvancedView_Balanced}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.AdvancedView_Performance}"/>
-                                                                <ComboBoxItem Content="{x:Static loc:Strings.FanControlView_Silent}"/>
+                                                                <ComboBoxItem Tag="" Content="{x:Static loc:Strings.Settings_NotSet}"/>
+                                                                <ComboBoxItem Tag="Balanced" Content="{x:Static loc:Strings.AdvancedView_Balanced}"/>
+                                                                <ComboBoxItem Tag="Performance" Content="{x:Static loc:Strings.AdvancedView_Performance}"/>
+                                                                <ComboBoxItem Tag="Silent" Content="{x:Static loc:Strings.FanPreset_Quiet}"/>
                                                             </ComboBox>
                                                         </StackPanel>
                                                     </StackPanel>
-
                                                     <!-- Remove button -->
                                                     <Button AutomationProperties.Name="{x:Static loc:Strings.SettingsView_RemoveScheduleRule}" Grid.Column="4" Content="✕" Style="{StaticResource DangerButton}"
                                                             Command="{Binding DataContext.RemoveScheduleRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -3500,14 +3507,17 @@
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="110"/>
+                                                            <!-- Auto (was 110): the trigger options are localized ("Wi-Fi 网络",
+                                                                 "Temperature") and 110px clipped the widest one; Auto also survives
+                                                                 the UI-scale setting, where a fixed width would clip again. -->
+                                                            <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="130"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
 
                                                         <CheckBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_EnableThisAutomationRule}" Grid.Column="0" IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
-                                                        <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_AutomationRuleName}" Grid.Column="1" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                        <TextBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_AutomationRuleName}" Grid.Column="1" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource DefaultRuleNameDisplay}, ConverterParameter=AutomationRule}"
                                                                  Style="{StaticResource ModernTextBox}" Padding="8,4" Margin="0,0,10,0"/>
 
                                                         <ComboBox AutomationProperties.Name="{x:Static loc:Strings.SettingsView_TriggerType}" Grid.Column="2" ItemsSource="{Binding SupportedTriggerTypes}" SelectedItem="{Binding Trigger, Mode=TwoWay}"
@@ -3633,7 +3643,7 @@
                                                                 <Setter Property="Background" Value="#1AF44336"/>
                                                                 <Setter Property="BorderBrush" Value="#33F44336"/>
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ValidationMessage}" Value="Ready">
+                                                                    <DataTrigger Binding="{Binding IsRuleValid}" Value="True">
                                                                         <Setter Property="Background" Value="#1A4CAF50"/>
                                                                         <Setter Property="BorderBrush" Value="#334CAF50"/>
                                                                     </DataTrigger>
@@ -3645,7 +3655,7 @@
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Foreground" Value="{StaticResource ErrorBrush}"/>
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding ValidationMessage}" Value="Ready">
+                                                                        <DataTrigger Binding="{Binding IsRuleValid}" Value="True">
                                                                             <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
                                                                         </DataTrigger>
                                                                     </Style.Triggers>

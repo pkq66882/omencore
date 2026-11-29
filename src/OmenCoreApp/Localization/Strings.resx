@@ -11624,4 +11624,10 @@
   <data name="Uninstall_No" xml:space="preserve">
     <value>_No</value>
   </data>
+  <data name="DefaultName_AutomationRule" xml:space="preserve">
+    <value>New automation rule</value>
+  </data>
+  <data name="DefaultName_ScheduleRule" xml:space="preserve">
+    <value>New Rule</value>
+  </data>
 </root>
