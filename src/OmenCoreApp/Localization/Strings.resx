@@ -11630,4 +11630,7 @@
   <data name="DefaultName_ScheduleRule" xml:space="preserve">
     <value>New Rule</value>
   </data>
+  <data name="GeneralView_PerformanceGroup" xml:space="preserve">
+    <value>Performance</value>
+  </data>
 </root>

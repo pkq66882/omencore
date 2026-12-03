@@ -328,7 +328,7 @@
                                     <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,0">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                             <Path Data="{StaticResource IconPerformance}" Width="12" Height="12" Fill="{DynamicResource ModeAccentBrush}" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBlock Text="{x:Static loc:Strings.AdvancedView_Performance}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{x:Static loc:Strings.GeneralView_PerformanceGroup}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding Dashboard.CurrentPerformanceMode, Converter={StaticResource ModeDisplayNameConverter}, FallbackValue=--}" 
                                                    FontSize="13" FontWeight="SemiBold" 

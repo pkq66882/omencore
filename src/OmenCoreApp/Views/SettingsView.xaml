@@ -1385,13 +1385,13 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{x:Static loc:Strings.AdvancedView_Performance}" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{x:Static loc:Strings.GeneralView_PerformanceGroup}" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"/>
                                         <TextBlock Text="{x:Static loc:Strings.SettingsView_ReapplyPerformanceModeAndGpuPowerBoost}" FontSize="11"
                                                    Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ToggleButton Grid.Column="1" Style="{StaticResource ModernToggleButton}"
                                                   IsChecked="{Binding StartupRestorePerformanceEnabled, Mode=TwoWay}"
-                                                  AutomationProperties.Name="{x:Static loc:Strings.AdvancedView_Performance}"/>
+                                                  AutomationProperties.Name="{x:Static loc:Strings.GeneralView_PerformanceGroup}"/>
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
@@ -2674,8 +2674,8 @@
                                         <ToggleButton AutomationProperties.Name="{x:Static loc:Strings.SettingsView_Thermals}" Style="{StaticResource ModernToggleButton}" IsChecked="{Binding OsdShowThermalsGroup}"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
-                                        <TextBlock Text="{x:Static loc:Strings.AdvancedView_Performance}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                        <ToggleButton AutomationProperties.Name="{x:Static loc:Strings.AdvancedView_Performance}" Style="{StaticResource ModernToggleButton}" IsChecked="{Binding OsdShowPerformanceGroup}"/>
+                                        <TextBlock Text="{x:Static loc:Strings.GeneralView_PerformanceGroup}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <ToggleButton AutomationProperties.Name="{x:Static loc:Strings.GeneralView_PerformanceGroup}" Style="{StaticResource ModernToggleButton}" IsChecked="{Binding OsdShowPerformanceGroup}"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                                         <TextBlock Text="{x:Static loc:Strings.SettingsView_Network}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextPrimaryBrush}"/>
@@ -2730,7 +2730,7 @@
                                 </WrapPanel>
                                 
                                 <!-- Performance -->
-                                <TextBlock Text="{x:Static loc:Strings.AdvancedView_Performance}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" Margin="0,4,0,4"/>
+                                <TextBlock Text="{x:Static loc:Strings.GeneralView_PerformanceGroup}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" Margin="0,4,0,4"/>
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                                         <TextBlock Text="{x:Static loc:Strings.SettingsView_FpsRtss}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextPrimaryBrush}"/>

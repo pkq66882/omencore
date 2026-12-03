@@ -1772,7 +1772,7 @@
     <value>⚡ 模式</value>
   </data>
   <data name="GeneralView_Fans" xml:space="preserve">
-    <value>🌀 风扇组</value>
+    <value>🌀 风扇</value>
   </data>
   <data name="HotkeyOsdWindow_OmencoreOsd" xml:space="preserve">
     <value>OmenCore OSD</value>
@@ -11625,5 +11625,8 @@
   </data>
   <data name="DefaultName_ScheduleRule" xml:space="preserve">
     <value>新建定时方案</value>
+  </data>
+  <data name="GeneralView_PerformanceGroup" xml:space="preserve">
+    <value>性能</value>
   </data>
 </root>

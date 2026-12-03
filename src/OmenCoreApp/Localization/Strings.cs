@@ -4256,5 +4256,9 @@ namespace OmenCore.Localization
     // canonical English; see Utils/DisplayNames.DefaultRuleName).
     public static string DefaultName_AutomationRule => Get(nameof(DefaultName_AutomationRule));
     public static string DefaultName_ScheduleRule => Get(nameof(DefaultName_ScheduleRule));
+
+    // "Performance" as a section/category label (sidebar status card, OSD group, startup
+    // restore). Distinct from AdvancedView_Performance, which names the 狂暴 profile card.
+    public static string GeneralView_PerformanceGroup => Get(nameof(GeneralView_PerformanceGroup));
     }
 }

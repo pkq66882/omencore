@@ -194,13 +194,12 @@ namespace OmenCore.ViewModels
             }
         }
 
-        public string CurrentFanModeDisplay => CurrentFanMode switch
-        {
-            "Max" => Strings.FanControlView_Max,
-            "Custom" => Strings.FanControlView_Custom,
-            "Auto" => Strings.FanControlView_Auto,
-            _ => CurrentFanMode
-        };
+        /// <summary>
+        /// Localized fan-mode label. The previous inline switch only knew Max/Custom/Auto and
+        /// therefore showed the raw English "Quiet" in the status badge and the system card while
+        /// the same value was translated elsewhere. FanPresetName covers every alias.
+        /// </summary>
+        public string CurrentFanModeDisplay => DisplayNames.FanPresetName(CurrentFanMode);
 
         public string SelectedProfile
         {

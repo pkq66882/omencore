@@ -176,7 +176,7 @@
                     <Path Data="{StaticResource IconTune}" Width="18" Height="18" Fill="{DynamicResource AccentBlueBrush}" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <StackPanel>
                         <TextBlock Text="{x:Static loc:Strings.DashboardView_FanMode}" Style="{StaticResource Label}" FontSize="10" Opacity="0.7"/>
-                        <TextBlock Text="{Binding CurrentFanMode}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding CurrentFanModeDisplay}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding ModeLinkStatus}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </StackPanel>
                 </StackPanel>
