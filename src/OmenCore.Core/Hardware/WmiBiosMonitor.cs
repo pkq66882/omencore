@@ -741,6 +741,14 @@ namespace OmenCore.Hardware
                     expensiveGpuTelemetryInterval == TimeSpan.Zero ||
                     (DateTime.UtcNow - _lastExpensiveGpuTelemetryUtc) >= expensiveGpuTelemetryInterval;
 
+                // Display off: Windows is powering the adapter down, and a poll landing on that
+                // transition hung it (0x9F, DXG power IRP timeout). The BIOS GPU temperature read
+                // above keeps the fans informed meanwhile. See DisplayStateMonitor.
+                if (DisplayStateMonitor.IsDisplayOff)
+                {
+                    shouldRefreshExpensiveGpuTelemetry = false;
+                }
+
                 if (!onAcPowerForGpuTelemetry)
                 {
                     if (!_batteryGpuTelemetryThrottledLogged)
@@ -1160,7 +1168,7 @@ namespace OmenCore.Hardware
         
         private MonitoringSample BuildSampleFromCache()
         {
-            var cpuTempState = GetTemperatureState(_cachedCpuTemp, _cpuTempFrozen, false);
+            var cpuTempState = GetTemperatureState(_cachedCpuTemp, IsServedCpuTempFrozen(_cpuTempFrozen, _cpuTemperatureAuthoritySource), false);
             var gpuTempState = _gpuInactive
                 ? TelemetryDataState.Inactive
                 : GetTemperatureState(_cachedGpuTemp, _gpuTempFrozen, false);
@@ -1598,7 +1606,7 @@ namespace OmenCore.Hardware
                     }
                 }
 
-                if (gpuNeedsFallback)
+                if (gpuNeedsFallback && !DisplayStateMonitor.IsDisplayOff)
                 {
                     // First try Windows GPU engine counters (no worker dependency).
                     var gpuEngineLoad = TryReadWindowsGpuEngineLoadPercent();
@@ -1928,6 +1936,14 @@ namespace OmenCore.Hardware
             }
 
         }
+
+        /// <summary>
+        /// Whether the CPU temperature handed out is the frozen one. The freeze is detected on the
+        /// WMI/ACPI value; once the worker sensor has taken over CPU authority the value served is
+        /// live, so it is not stale even though the WMI sensor still is.
+        /// </summary>
+        internal static bool IsServedCpuTempFrozen(bool wmiCpuTempFrozen, string authoritySource) =>
+            wmiCpuTempFrozen && !(authoritySource ?? string.Empty).StartsWith("LHM", StringComparison.Ordinal);
 
         private static TelemetryDataState GetTemperatureState(double value, bool isFrozen, bool isInactive)
         {

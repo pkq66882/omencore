@@ -94,7 +94,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                             <Path Data="{StaticResource IconMonitoring}" 
-                                  Fill="#4CAF50" 
+                                  Fill="{DynamicResource SuccessBrush}" 
                                   Width="24" Height="24" Stretch="Uniform" 
                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
                             <TextBlock Text="{x:Static loc:Strings.SettingsView_SystemStatus}" FontSize="20" FontWeight="SemiBold" 
@@ -227,7 +227,7 @@
                                 <!-- Show detection detail when OGH is detected -->
                                 <TextBlock Text="{Binding OghDetectionDetail}" 
                                            FontSize="10" 
-                                           Foreground="#FF9800"
+                                           Foreground="{DynamicResource WarningBrush}"
                                            FontFamily="{StaticResource MonospaceFontFamily}"
                                            Margin="0,4,0,0"
                                            TextWrapping="Wrap"
@@ -1905,7 +1905,7 @@
                                     ToolTip="{x:Static loc:Strings.SettingsView_CheckHpForAvailableBiosFirmwareUpdates}"/>
                             <Button AutomationProperties.Name="{x:Static loc:Strings.SettingsView_DownloadUpdate}" Content="{x:Static loc:Strings.SettingsView_DownloadUpdate_2}" 
                                     Style="{StaticResource ModernButton}"
-                                    Background="#66BB6A"
+                                    Background="{DynamicResource SuccessLightBrush}"
                                     Command="{Binding DownloadBiosUpdateCommand}"
                                     Visibility="{Binding BiosUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     HorizontalAlignment="Left"
@@ -2077,7 +2077,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                             <Path Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"
-                                  Fill="#EF5350"
+                                  Fill="{DynamicResource ErrorLightBrush}"
                                   Width="24" Height="24" Stretch="Uniform"
                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
                             <StackPanel>
@@ -2096,7 +2096,7 @@
 
                         <Button AutomationProperties.Name="{x:Static loc:Strings.SettingsView_OpenBloatwareManager}" Content="{x:Static loc:Strings.SettingsView_OpenBloatwareManager_2}"
                                 Style="{StaticResource ModernButton}"
-                                Background="#EF5350"
+                                Background="{DynamicResource ErrorLightBrush}"
                                 Command="{Binding NavigateToBloatwareCommand}"
                                 HorizontalAlignment="Left"
                                 Padding="20,10"
@@ -2267,7 +2267,7 @@
                                     <TextBlock Text="⚠️" FontSize="18" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Text="{x:Static loc:Strings.SettingsView_ExperimentalDirectEcKeyboardControl}" 
                                                FontSize="13" FontWeight="SemiBold"
-                                               Foreground="#FF9800" VerticalAlignment="Center"/>
+                                               Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 
                                 <TextBlock Text="{x:Static loc:Strings.SettingsView_EnableOnlyIfWmiKeyboardControlDoesnTWorkOn}" 
@@ -3073,7 +3073,7 @@
                         </TextBlock>
                         
                         <TextBlock FontSize="12" Margin="0,0,0,16" TextWrapping="Wrap">
-                            <Run Text="{x:Static loc:Strings.SettingsView_ASystemRestorePointWillBeCreatedAutomatica}" FontWeight="Bold" Foreground="#4CAF50"/>
+                            <Run Text="{x:Static loc:Strings.SettingsView_ASystemRestorePointWillBeCreatedAutomatica}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
                         </TextBlock>
 
                         <!-- Cleanup Options -->
@@ -3148,11 +3148,11 @@
                         <!-- System Restore Info -->
                         <Border Background="{StaticResource SurfaceDarkBrush}" 
                                 CornerRadius="8" Padding="16" Margin="0,0,0,16"
-                                BorderBrush="#4CAF50" BorderThickness="1">
+                                BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1">
                             <StackPanel>
                                 <TextBlock Text="{x:Static loc:Strings.SettingsView_AutomaticSystemRestorePoint}" 
                                            FontSize="14" FontWeight="SemiBold"
-                                           Foreground="#4CAF50" Margin="0,0,0,8"/>
+                                           Foreground="{DynamicResource SuccessBrush}" Margin="0,0,0,8"/>
                                 
                                 <TextBlock FontSize="12" 
                                            Foreground="{StaticResource TextSecondaryBrush}"
@@ -3191,7 +3191,7 @@
                                              Height="4" 
                                              Margin="0,8,24,0"
                                              Background="#1AFFFFFF"
-                                             Foreground="#FF9800"
+                                             Foreground="{DynamicResource WarningBrush}"
                                              Visibility="{Binding CleanupInProgress, Converter={StaticResource BoolToVisibility}}"/>
                             </StackPanel>
                             
@@ -3235,7 +3235,7 @@
                             <StackPanel>
                                 <TextBlock Text="{x:Static loc:Strings.SettingsView_RestartRecommendedToCompleteCleanup}" 
                                            FontSize="12" FontWeight="SemiBold"
-                                           Foreground="#2196F3"/>
+                                           Foreground="{DynamicResource InfoBrush}"/>
                                 <TextBlock Text="{x:Static loc:Strings.SettingsView_SomeComponentsMayStillBeRunningUntilYouRes}" 
                                            FontSize="11" 
                                            Foreground="{StaticResource TextSecondaryBrush}"
