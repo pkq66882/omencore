@@ -11627,16 +11627,16 @@
     <value>Battery health is at {0}%. Consider battery calibration.</value>
   </data>
   <data name="Uninstall_ConfirmTitle" xml:space="preserve">
-    <value>Uninstall OmenCore</value>
+    <value>Удаление OmenCore</value>
   </data>
   <data name="Uninstall_ConfirmBody" xml:space="preserve">
-    <value>Are you sure you want to completely remove OmenCore and all of its components?</value>
+    <value>Вы уверены, что хотите полностью удалить OmenCore и все его компоненты?</value>
   </data>
   <data name="Uninstall_Yes" xml:space="preserve">
-    <value>_Yes</value>
+    <value>Да(_Y)</value>
   </data>
   <data name="Uninstall_No" xml:space="preserve">
-    <value>_No</value>
+    <value>Нет(_N)</value>
   </data>
   <data name="DefaultName_AutomationRule" xml:space="preserve">
     <value>New automation rule</value>
