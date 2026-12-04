@@ -710,8 +710,6 @@ namespace OmenCore.Services
             try
             {
                 DisableCurve();
-                _activePreset = null;
-                _currentFanMode = "Auto";
 
                 var restored = RestoreAutoControlSerialized();
                 var reset = false;
@@ -725,6 +723,16 @@ namespace OmenCore.Services
                 }
 
                 var success = restored || reset;
+                if (success)
+                {
+                    _activePreset = null;
+                    _currentFanMode = "Auto";
+                }
+                else
+                {
+                    _logging.Error("OEM auto restore was not confirmed by the controller; keeping the previous fan mode");
+                }
+
                 RecordFanCommand(
                     "RestoreOemAutoControl",
                     "OEM auto",
@@ -1204,11 +1212,24 @@ namespace OmenCore.Services
                         {
                             // No previous preset — restore BIOS auto control
                             DisableCurve();
-                            RestoreAutoControlSerialized();
-                            RecordFanCommand("ApplyPreset.Rollback", "BIOS auto", true, $"Rollback after failed preset '{preset.Name}'");
-                            _activePreset = null;
-                            _currentFanMode = "Auto";
-                            _logging.Info("Rollback: restored BIOS auto control");
+                            var restoredForRollback = RestoreAutoControlSerialized();
+                            RecordFanCommand(
+                                "ApplyPreset.Rollback",
+                                "BIOS auto",
+                                restoredForRollback,
+                                restoredForRollback
+                                    ? $"Rollback after failed preset '{preset.Name}'"
+                                    : "Rollback auto restore was not confirmed");
+                            if (restoredForRollback)
+                            {
+                                _activePreset = null;
+                                _currentFanMode = "Auto";
+                                _logging.Info("Rollback: restored BIOS auto control");
+                            }
+                            else
+                            {
+                                _logging.Error("Rollback auto restore was not confirmed; keeping the previous fan mode");
+                            }
                         }
                     }
                     catch (Exception ex)
@@ -3393,16 +3414,15 @@ namespace OmenCore.Services
             // First, disable any active fan curve
             DisableCurve();
             
-            // Clear our internal state
-            _currentFanMode = "Auto";
-            _lastAppliedFanPercent = 0;
-            
             // Delegate to the fan controller
             var result = _fanController.ResetEcToDefaults();
             RecordFanCommand("ResetEcToDefaults", "EC factory defaults", result, result ? "Controller returned success" : "Controller returned false");
             
             if (result)
             {
+                // Clear internal state only after the controller confirmed the reset.
+                _currentFanMode = "Auto";
+                _lastAppliedFanPercent = 0;
                 _logging.Info("✓ EC Reset completed successfully via FanService");
             }
             else

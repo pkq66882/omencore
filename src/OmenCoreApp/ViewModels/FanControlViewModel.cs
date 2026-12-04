@@ -1001,8 +1001,11 @@ namespace OmenCore.ViewModels
         private void RestoreOemAutoControl()
         {
             var success = _fanService.RestoreOemAutoControl();
-            ActiveFanMode = "Auto";
-            SelectPresetByNameNoApplyAndSave("Auto");
+            if (success)
+            {
+                ActiveFanMode = "Auto";
+                SelectPresetByNameNoApplyAndSave("Auto");
+            }
             CurveApplyStatus = success
                 ? Strings.FanControlViewModel_OemAutoRestored
                 : Strings.FanControlViewModel_OemAutoFailed;

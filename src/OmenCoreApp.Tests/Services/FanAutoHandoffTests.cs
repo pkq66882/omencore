@@ -53,6 +53,30 @@ namespace OmenCoreApp.Tests.Services
             service.GetCurrentFanMode().Should().Be("Quiet", "a rejected restore must not claim BIOS auto control");
         }
 
+        [Fact]
+        public void ResetEcToDefaults_WhenControllerRejects_KeepsPreviousMode()
+        {
+            var controller = new SwitchableFanController { ResetResult = false };
+            using var service = CreateService(controller);
+
+            service.ApplyQuietMode();
+            service.ResetEcToDefaults().Should().BeFalse();
+
+            service.GetCurrentFanMode().Should().Be("Quiet", "a failed EC reset must not be reported as Auto");
+        }
+
+        [Fact]
+        public void RestoreOemAutoControl_WhenBothStepsReject_KeepsPreviousMode()
+        {
+            var controller = new SwitchableFanController { RestoreResult = false, ResetResult = false };
+            using var service = CreateService(controller);
+
+            service.ApplyQuietMode();
+            service.RestoreOemAutoControl().Should().BeFalse();
+
+            service.GetCurrentFanMode().Should().Be("Quiet", "an unconfirmed OEM auto restore must not be reported as Auto");
+        }
+
         private static FanService CreateService(SwitchableFanController controller)
         {
             var logging = new LoggingService();
@@ -84,6 +108,7 @@ namespace OmenCoreApp.Tests.Services
         {
             public bool AutoResult { get; set; }
             public bool RestoreResult { get; set; }
+            public bool ResetResult { get; set; } = true;
             public bool IsAvailable => true;
             public string Status => "Available";
             public string Backend => "Test";
@@ -99,7 +124,7 @@ namespace OmenCoreApp.Tests.Services
             public bool ApplyMaxCooling() => true;
             public bool ApplyAutoMode() => AutoResult;
             public void ApplyQuietMode() { }
-            public bool ResetEcToDefaults() => true;
+            public bool ResetEcToDefaults() => ResetResult;
             public bool VerifyMaxApplied(out string details) { details = "test"; return true; }
             public bool ApplyThrottlingMitigation() => true;
             public void Dispose() { }
