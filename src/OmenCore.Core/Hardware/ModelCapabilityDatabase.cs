@@ -1040,6 +1040,40 @@ namespace OmenCore.Hardware
                 Notes = "GitHub #111 / Discord 2026-05-20 and 2026-05-21; Discord 2026-06-02 follow-up - OMEN Gaming Laptop 16-am0xxx, ProductId 8D2F. Exact board identity confirmed; product ID has appeared across AMD and Intel Core Ultra variants, so direct EC fan writes and independent curves remain disabled. WMI V1 fan/profile control is retained, WMI thermal-policy fallback is enabled for performance modes when EC/MSR power-limit writes are unavailable, and V1 auto-mode floor clear is enabled to let fans ramp down after load.",
             });
 
+            // OMEN 16-am2xxx (2025, HyperX OMEN 16) - board 8F1C.
+            // Field logs 2026-12-03/04 (OmenCore 5.0.3, BIOS F.06): thermal policy V1,
+            // MaxFanLevel 55, 2 fans, WMI fan control works, RPM readback null (level estimate
+            // only), 4-zone keyboard. Max engages (via the SetFanLevel ceiling fallback), but
+            // switching back to Auto or Quiet left the fans at ~6000 RPM. Reason: 8F1C had no
+            // exact entry, so the listed-board family fallback left AllowV1AutoModeFloorClear
+            // null -> conservative profile skipped SetFanLevel(0,0), and the manual level that
+            // Max wrote stayed latched. This is the same V1 auto-handoff failure documented for
+            // 8BCD/8D2F/8E41, so enable the floor clear here too. Everything else stays
+            // conservative until a field report confirms it: no direct EC fan writes, no custom
+            // curves, no undervolt, no per-key RGB, no MUX.
+            AddModel(new ModelCapabilities
+            {
+                ProductId = "8F1C",
+                ModelName = "OMEN 16-am2xxx (8F1C)",
+                ModelYear = 2025,
+                Family = OmenModelFamily.OMEN2024Plus,
+                SupportsFanControlWmi = true,
+                SupportsFanControlEc = false,
+                SupportsFanCurves = false,
+                SupportsIndependentFanCurves = false,
+                FanZoneCount = 2,
+                SupportsPerformanceModes = true,
+                HasMuxSwitch = false,
+                SupportsGpuPowerBoost = true,
+                HasFourZoneRgb = false,
+                SupportsUndervolt = false,
+                SupportsTccOffset = false,
+                SupportsPowerLimits = false,
+                AllowV1AutoModeFloorClear = true,
+                UserVerified = false,
+                Notes = "Field logs 2026-12-03/04 (board 8F1C, 5.0.3, BIOS F.06, HyperX OMEN Gaming Laptop 16-am2xxx): WMI V1 fan control, MaxFanLevel 55, 2 fans, RPM readback null (level estimate only), 4-zone ColorTable keyboard, GPU Power Boost available via EC. Max works, but Max -> Auto/Quiet left the fans at ~6000 RPM because the listed-board family fallback kept the conservative handoff and skipped the V1 zero-floor clear (SetFanLevel(0,0)); the manual level written by Max stayed latched. Same handoff requirement as 8BCD/8D2F/8E41, so floor clear is enabled. Direct EC fan writes, curves, undervolt and per-key RGB remain disabled pending a field report; zero-duty behaviour after SetFanLevel(0,0) has not been observed on this board.",
+            });
+
             // OMEN 16-ae0xxx (2025 Intel HX) - board 8CC0. GitHub Issue #204: OMEN Gaming Laptop
             // 16-ae0xxx, i7-14650HX, BIOS F.19, SKU CND4160KXF, thermal policy V1 with the firmware's
             // software-fan-control bit set. Was resolving via OMEN16 family fallback (Low confidence),

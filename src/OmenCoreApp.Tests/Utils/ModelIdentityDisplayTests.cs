@@ -236,12 +236,16 @@ namespace OmenCoreApp.Tests.Utils
 
             var summary = ModelIdentityResolutionService.Build(systemInfo, capabilities);
 
-            summary.ResolutionSource.Should().Be("Runtime fallback");
-            summary.WarningText.Should().Be("OMEN/Victus hints were detected, but capability profile came from a runtime fallback path; treat this mapping as provisional. Model name contains OMEN/Victus branding, but exact model is not in database.");
+            // 8F1C gained an exact entry in R49 (V1 auto-handoff floor clear), so the
+            // resolution source is now the ProductId match instead of the runtime fallback
+            // this fixture originally exercised. The wording below is still upstream's, and
+            // the point of the test - canonical English under a zh UI culture - is unchanged.
+            summary.ResolutionSource.Should().Be("Exact ProductId");
+            summary.WarningText.Should().Be("Capability profile matched by ProductId, but the entry is not user-verified yet.");
             summary.KeyboardWarningText.Should().Be("Keyboard profile could not be matched from the current ProductId or WMI model.");
             summary.TraceText.Should().Contain("Effective resolved model: OMEN (2025 generation) (8F1C)");
-            summary.TraceText.Should().Contain("Resolution path: Runtime fallback");
-            summary.TraceText.Should().Contain("Attention: OMEN/Victus hints were detected, but capability profile came from a runtime fallback path");
+            summary.TraceText.Should().Contain("Resolution path: Exact ProductId");
+            summary.TraceText.Should().Contain("Attention: Capability profile matched by ProductId, but the entry is not user-verified yet.");
             summary.TraceText.Should().Contain("Attention: Keyboard profile could not be matched from the current ProductId or WMI model.");
             summary.TraceText.Should().Contain("Profile notes: Board named by other open-source HP control projects");
         }

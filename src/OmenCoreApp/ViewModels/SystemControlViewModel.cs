@@ -807,7 +807,7 @@ namespace OmenCore.ViewModels
         public int[] PowerGainOptions { get; } = Enumerable.Range(0, HpWmiBios.MaxPowerGainWatts + 1).ToArray();
 
         public string PowerGainBaseText => _wmiBios?.SystemDesign is HpWmiBios.SystemDesignData d
-            ? $"Adds up to {HpWmiBios.MaxPowerGainWatts} W to the shared CPU+GPU budget ({d.DefaultCpuPowerLimitWithGpuWatts} W by default), which NVIDIA Dynamic Boost draws from."
+            ? string.Format(Strings.AdvancedView_PowerGainBaseFormat, HpWmiBios.MaxPowerGainWatts, d.DefaultCpuPowerLimitWithGpuWatts)
             : string.Empty;
 
         private int _powerGainWatts;

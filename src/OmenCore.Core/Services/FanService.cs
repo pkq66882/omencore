@@ -1240,9 +1240,21 @@ namespace OmenCore.Services
                     else
                     {
                         DisableCurve();
-                        _activePreset = preset;
+                        if (!RestoreAutoControlSerialized())
+                        {
+                            // The controller accepted the preset but did not confirm the BIOS auto
+                            // handoff. Keep the previous preset/mode instead of raising Auto.
+                            _logging.Error($"Preset '{preset.Name}': BIOS auto handoff was not confirmed; reverting the reported fan mode to '{previousFanMode}'");
+                            _activePreset = previousPreset;
+                            _currentFanMode = previousFanMode;
+                            if (previousPreset != null)
+                            {
+                                ApplyPresetSerialized(previousPreset);
+                            }
+                            return false;
+                        }
 
-                        RestoreAutoControlSerialized();
+                        _activePreset = preset;
                         _logging.Info($"✓ Preset '{preset.Name}' using BIOS auto control (fans can stop at idle)");
                     }
                 }
@@ -1852,18 +1864,18 @@ namespace OmenCore.Services
             }
         }
 
-        private void ApplyAutoModeSerialized()
+        private bool ApplyAutoModeSerialized()
         {
             if (DesktopFanWritesBlocked)
             {
                 RecordFanCommand("ApplyAutoMode", "Auto", false, DesktopFanWriteBlockedMessage);
                 _logging.Warn(DesktopFanWriteBlockedMessage);
-                return;
+                return false;
             }
 
             lock (_fanWriteLock)
             {
-                _ecOperationCoordinator.Execute("FanService", "ApplyAutoMode", () => _fanController.ApplyAutoMode());
+                return _ecOperationCoordinator.Execute("FanService", "ApplyAutoMode", () => _fanController.ApplyAutoMode());
             }
         }
 
@@ -3271,23 +3283,33 @@ namespace OmenCore.Services
         /// <summary>
         /// Apply auto fan mode (BIOS control).
         /// </summary>
-        public void ApplyAutoMode()
+        public bool ApplyAutoMode()
         {
             if (!FanWritesAvailable)
             {
                 _logging.Warn("Auto mode skipped; fan control unavailable");
                 RecordFanCommand("ApplyAutoMode", "Auto", false, $"Fan control unavailable: {_fanController.Status}");
-                return;
+                return false;
             }
             
             DisableCurve();
-            ApplyAutoModeSerialized();
+            if (!ApplyAutoModeSerialized())
+            {
+                // Do not move _currentFanMode to Auto: callers use it as the confirmed
+                // runtime state, and a failed handoff must leave the UI on the mode that
+                // is still actually active instead of claiming BIOS control.
+                RecordFanCommand("ApplyAutoMode", "Auto", false, "Controller did not confirm BIOS auto control");
+                _logging.Error("Auto fan mode was not confirmed by the controller; keeping the previous fan mode");
+                return false;
+            }
+
             _currentFanMode = "Auto";
             // Resume reapplies _activePreset; leaving a stale Max here brought full-speed fans back after sleep.
             _activePreset = new FanPreset { Name = "Auto", Mode = FanMode.Auto, IsBuiltIn = true };
             RecordFanCommand("ApplyAutoMode", "Auto", true, "Auto fan mode applied");
             _logging.Info("Auto fan mode applied (BIOS control)");
             PublishPresetApplied(_currentFanMode);
+            return true;
         }
 
         /// <summary>

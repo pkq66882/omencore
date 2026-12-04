@@ -679,6 +679,15 @@
   <data name="AdvancedView_ApplyGpuPowerBoostLevel" xml:space="preserve">
     <value>GPU güç hızlandırma seviyesini uygula</value>
   </data>
+  <data name="AdvancedView_PowerGainWatts" xml:space="preserve">
+    <value>Güç artışı (W):</value>
+  </data>
+  <data name="AdvancedView_ApplyPowerGain" xml:space="preserve">
+    <value>Güç artışını uygula</value>
+  </data>
+  <data name="AdvancedView_PowerGainBaseFormat" xml:space="preserve">
+    <value>Paylaşılan CPU+GPU bütçesine {1} W varsayılan değerine kadar {0} W ekler; NVIDIA Dynamic Boost bu bütçeden güç çeker.</value>
+  </data>
   <data name="AdvancedView_GpuSwitchingAdvancedOptimus" xml:space="preserve">
     <value>GPU Geçişi (Advanced Optimus)</value>
   </data>

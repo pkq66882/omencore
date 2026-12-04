@@ -31,7 +31,7 @@ namespace OmenCoreApp.Tests.Services
             public bool RestoreAutoControl() => false;
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry() };
             public bool ApplyMaxCooling() => true;
-            public void ApplyAutoMode() { }
+            public bool ApplyAutoMode() => true;
             public void ApplyQuietMode() { }
             public bool ResetEcToDefaults() => false;
             public bool ApplyThrottlingMitigation() => false;

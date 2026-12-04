@@ -51,7 +51,7 @@ namespace OmenCoreApp.Tests.Services
             }
             public virtual IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry { Name = "CPU Fan", SpeedRpm = 1000, DutyCyclePercent = 40 } };
             public bool ApplyMaxCooling() { ApplyMaxCoolingCount++;  return true; }
-            public void ApplyAutoMode() { }
+            public bool ApplyAutoMode() => true;
             public void ApplyQuietMode() { }
             public bool ResetEcToDefaults() => true;
             public bool ApplyThrottlingMitigation() => true;
@@ -797,7 +797,7 @@ namespace OmenCoreApp.Tests.Services
             public bool RestoreAutoControl() => true;
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => Enumerable.Empty<FanTelemetry>();
             public bool ApplyMaxCooling() {  return true; }
-            public void ApplyAutoMode() { }
+            public bool ApplyAutoMode() => true;
             public void ApplyQuietMode() { }
             public bool ResetEcToDefaults() => true;
             public bool ApplyThrottlingMitigation() => true;

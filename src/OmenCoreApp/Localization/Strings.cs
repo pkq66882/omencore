@@ -105,6 +105,9 @@ namespace OmenCore.Localization
     // Auto-extracted literals from AdvancedView.xaml
     public static string AdvancedView_ApplyGpuModeSwitchRequiresRestart => Get(nameof(AdvancedView_ApplyGpuModeSwitchRequiresRestart));
     public static string AdvancedView_ApplyGpuPowerBoostLevel => Get(nameof(AdvancedView_ApplyGpuPowerBoostLevel));
+    public static string AdvancedView_ApplyPowerGain => Get(nameof(AdvancedView_ApplyPowerGain));
+    public static string AdvancedView_PowerGainBaseFormat => Get(nameof(AdvancedView_PowerGainBaseFormat));
+    public static string AdvancedView_PowerGainWatts => Get(nameof(AdvancedView_PowerGainWatts));
     public static string AdvancedView_ApplyRequiresRestart => Get(nameof(AdvancedView_ApplyRequiresRestart));
     public static string AdvancedView_AutoPower => Get(nameof(AdvancedView_AutoPower));
     public static string AdvancedView_Balanced => Get(nameof(AdvancedView_Balanced));

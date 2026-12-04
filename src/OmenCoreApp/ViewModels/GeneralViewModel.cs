@@ -499,9 +499,12 @@ namespace OmenCore.ViewModels
                 {
                     _fanControlViewModel?.SelectPresetByNameNoApplyAndSave("Auto");
                 }
-                else
+                else if (!_fanService.ApplyAutoMode())
                 {
-                    _fanService.ApplyAutoMode();
+                    // The BIOS auto handoff was not confirmed. _currentFanMode is left on the
+                    // previously applied mode, so the badge/chip below revert instead of
+                    // claiming Auto while the fans are still under manual control.
+                    _logging.Error("Balanced profile: BIOS auto fan handoff was not confirmed; the UI keeps the previous fan mode. Check the fan log for the floor-clear/readback result.");
                 }
                 
                 // v2.8.6: Sync OMEN tab performance mode display; v3.8.1: also persist (GitHub #145)

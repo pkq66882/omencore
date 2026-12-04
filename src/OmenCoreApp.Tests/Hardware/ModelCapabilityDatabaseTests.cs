@@ -1037,12 +1037,29 @@ namespace OmenCoreApp.Tests.Hardware
             caps.Notes.Should().Contain("2026-06-05/06");
         }
 
+        [Fact]
+        public void GetPreferredCapabilities_8F1C_EnablesV1FloorClearButKeepsUnverifiedFeaturesOff()
+        {
+            var caps = ModelCapabilityDatabase.GetPreferredCapabilities("8F1C", "HyperX OMEN Gaming Laptop 16-am2xxx");
+
+            caps.Should().NotBeNull();
+            caps!.ProductId.Should().Be("8F1C");
+            caps.Family.Should().Be(OmenModelFamily.OMEN2024Plus);
+            caps.SupportsFanControlWmi.Should().BeTrue();
+            caps.SupportsFanControlEc.Should().BeFalse("8F1C only has field evidence for WMI V1 fan control");
+            caps.SupportsFanCurves.Should().BeFalse("the model database reports no firmware-held custom curve");
+            caps.SupportsIndependentFanCurves.Should().BeFalse();
+            caps.AllowV1AutoModeFloorClear.Should().BeTrue(
+                "8F1C 5.0.3 logs show Max -> Auto/Quiet staying at ~6000 RPM because the conservative handoff skipped SetFanLevel(0,0) and the manual level stayed latched");
+            caps.UserVerified.Should().BeFalse("no field report has confirmed the promoted capability set yet");
+            caps.Notes.Should().Contain("8F1C");
+        }
+
         [Theory]
         [InlineData("8607", OmenModelFamily.Legacy)]
         [InlineData("8A42", OmenModelFamily.OMEN16)]
         [InlineData("8C78", OmenModelFamily.OMEN16)]
         [InlineData("8DE1", OmenModelFamily.Victus)]
-        [InlineData("8F1C", OmenModelFamily.OMEN2024Plus)]
         public void GetListedBoard_NamesTheBoard_WithExactlyTheFamilyFallbackFlags(string id, OmenModelFamily family)
         {
             var listed = ModelCapabilityDatabase.GetListedBoard(id);
@@ -1078,7 +1095,7 @@ namespace OmenCoreApp.Tests.Hardware
         public void GetListedBoard_NoListedBoardIsAlsoAnExactEntry()
         {
             // A listed board that gained a real entry later must be removed from the list, not left shadowed.
-            var listedIds = new[] { "84DA", "8572", "8607", "8746", "8788", "8A17", "8A42", "8A4C", "8BAA", "8C78", "8D3F", "8F1C", "8A3D", "8B2F", "8DE1", "8E5C" };
+            var listedIds = new[] { "84DA", "8572", "8607", "8746", "8788", "8A17", "8A42", "8A4C", "8BAA", "8C78", "8D3F", "8A3D", "8B2F", "8DE1", "8E5C" };
             foreach (var id in listedIds)
                 ModelCapabilityDatabase.IsKnownModel(id).Should().BeFalse($"{id} has an exact entry, so it should leave the listed-boards table");
         }

@@ -679,6 +679,15 @@
   <data name="AdvancedView_ApplyGpuPowerBoostLevel" xml:space="preserve">
     <value>Применить уровень ускорения GPU</value>
   </data>
+  <data name="AdvancedView_PowerGainWatts" xml:space="preserve">
+    <value>Прирост мощности (Вт):</value>
+  </data>
+  <data name="AdvancedView_ApplyPowerGain" xml:space="preserve">
+    <value>Применить прирост мощности</value>
+  </data>
+  <data name="AdvancedView_PowerGainBaseFormat" xml:space="preserve">
+    <value>Добавляет до {0} Вт к общему бюджету CPU+GPU ({1} Вт по умолчанию), из которого берёт мощность NVIDIA Dynamic Boost.</value>
+  </data>
   <data name="AdvancedView_GpuSwitchingAdvancedOptimus" xml:space="preserve">
     <value>Переключение GPU (Advanced Optimus)</value>
   </data>

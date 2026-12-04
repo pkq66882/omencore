@@ -73,7 +73,7 @@ namespace OmenCore.Hardware
 
         // Quick profile methods
         bool ApplyMaxCooling();
-        void ApplyAutoMode();
+        bool ApplyAutoMode();
         void ApplyQuietMode();
 
         /// <summary>
@@ -748,7 +748,7 @@ namespace OmenCore.Hardware
         }
 
         public bool ApplyMaxCooling() => _proxy.SetMaxFan(true);
-        public void ApplyAutoMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Default);
+        public bool ApplyAutoMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Default);
         public void ApplyQuietMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Cool);
         
         public bool ResetEcToDefaults()
@@ -848,7 +848,7 @@ namespace OmenCore.Hardware
         public IEnumerable<FanTelemetry> ReadFanSpeeds() => _controller.ReadFanSpeeds();
 
         public bool ApplyMaxCooling() => _controller.SetMaxFanSpeed(true);
-        public void ApplyAutoMode() => _controller.RestoreAutoControl();
+        public bool ApplyAutoMode() => _controller.RestoreAutoControl();
         public void ApplyQuietMode() => _controller.SetPerformanceMode("Cool");
         
         public bool ResetEcToDefaults()
@@ -1047,11 +1047,11 @@ namespace OmenCore.Hardware
             return ok;
         }
         
-        public void ApplyAutoMode()
+        public bool ApplyAutoMode()
         {
             // Actually restore BIOS auto control instead of setting fixed 50%
             _logging?.Info("Applying Auto mode via EC (restoring BIOS control)...");
-            RestoreAutoControl();
+            return RestoreAutoControl();
         }
         public void ApplyQuietMode() => SetFanSpeed(30);
         
@@ -1208,7 +1208,11 @@ namespace OmenCore.Hardware
             _logging?.Warn("Fan control not available: Cannot apply max cooling");
             return false;
         }
-        public void ApplyAutoMode() => _logging?.Warn("Fan control not available: Cannot apply auto mode");
+        public bool ApplyAutoMode()
+        {
+            _logging?.Warn("Fan control not available: Cannot apply auto mode");
+            return false;
+        }
         public void ApplyQuietMode() => _logging?.Warn("Fan control not available: Cannot apply quiet mode");
         
         public bool ResetEcToDefaults()

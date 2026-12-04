@@ -679,6 +679,15 @@
   <data name="AdvancedView_ApplyGpuPowerBoostLevel" xml:space="preserve">
     <value>应用 GPU 功耗提升档位</value>
   </data>
+  <data name="AdvancedView_PowerGainWatts" xml:space="preserve">
+    <value>功耗增益（W）：</value>
+  </data>
+  <data name="AdvancedView_ApplyPowerGain" xml:space="preserve">
+    <value>应用功耗增益</value>
+  </data>
+  <data name="AdvancedView_PowerGainBaseFormat" xml:space="preserve">
+    <value>最多可为 CPU+GPU 共享功耗预算增加 {0} W（默认 {1} W），由 NVIDIA Dynamic Boost 使用。</value>
+  </data>
   <data name="AdvancedView_GpuSwitchingAdvancedOptimus" xml:space="preserve">
     <value>Advanced Optimus 动态显示切换</value>
   </data>

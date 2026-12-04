@@ -72,7 +72,7 @@ namespace OmenCoreApp.Tests.Services
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry { Name = "CPU Fan", SpeedRpm = 1000, DutyCyclePercent = 40 } };
             public bool ApplyMaxCoolingShouldFail { get; set; }
             public bool ApplyMaxCooling() { ApplyMaxCoolingCalls.Add("ApplyMaxCooling"); return !ApplyMaxCoolingShouldFail; }
-            public void ApplyAutoMode() { }
+            public bool ApplyAutoMode() => true;
             public void ApplyQuietMode() { }
             public bool ResetEcToDefaults() => true;
             public bool ApplyThrottlingMitigation() => true;

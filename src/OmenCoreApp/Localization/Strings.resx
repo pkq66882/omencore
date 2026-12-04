@@ -683,6 +683,15 @@
   <data name="AdvancedView_ApplyGpuPowerBoostLevel" xml:space="preserve">
     <value>Apply GPU power boost level</value>
   </data>
+  <data name="AdvancedView_PowerGainWatts" xml:space="preserve">
+    <value>Power gain (W):</value>
+  </data>
+  <data name="AdvancedView_ApplyPowerGain" xml:space="preserve">
+    <value>Apply power gain</value>
+  </data>
+  <data name="AdvancedView_PowerGainBaseFormat" xml:space="preserve">
+    <value>Adds up to {0} W to the shared CPU+GPU budget ({1} W by default), which NVIDIA Dynamic Boost draws from.</value>
+  </data>
   <data name="AdvancedView_GpuSwitchingAdvancedOptimus" xml:space="preserve">
     <value>GPU Switching (Advanced Optimus)</value>
   </data>

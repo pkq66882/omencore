@@ -502,7 +502,14 @@ namespace OmenCore.Hardware
                 // This avoids unnecessary delays when switching between non-max presets
                 if (IsManualControlActive)
                 {
-                    ResetFromMaxMode();
+                    if (!ResetFromMaxMode())
+                    {
+                        // The reset could not clear the manual floor Max left behind, so the
+                        // requested mode would only be a label change on top of a latched fan
+                        // level. Keep the previous state instead of reporting success.
+                        _logging?.Error($"Preset '{preset.Name}': could not clear the manual fan floor left by Max; keeping the previous fan mode instead of claiming '{preset.Name}'");
+                        return false;
+                    }
                 }
 
                 // Map preset to fan mode.
@@ -530,11 +537,6 @@ namespace OmenCore.Hardware
                         return false;
                     }
 
-                    _lastMode = mode;
-                    IsManualControlActive = false;
-                    _isMaxModeActive = false;          // Clear max mode flag
-                    _lastManualFanPercent = -1;
-                    
                     // Start/stop countdown extension based on mode
                     if (mode == HpWmiBios.FanMode.Default || mode == HpWmiBios.FanMode.LegacyDefault)
                     {
@@ -568,13 +570,29 @@ namespace OmenCore.Hardware
                         // explicitly clears this, allowing the BIOS thermal curve to spin down
                         // fans to 0 RPM at idle. Safe to send after SetFanMode(Default) since
                         // BIOS auto mode is already active — this is not a hard-stop command.
-                        ClearV1AutoModeFloor("preset auto handoff");
+                        var levelBeforeFloorClear = ReadFanLevelSnapshot();
+                        if (!ClearV1AutoModeFloor("preset auto handoff"))
+                        {
+                            // The WMI mode write was accepted but the floor clear was not. On a
+                            // board where Max was applied through SetFanLevel (the ceiling
+                            // fallback), the manual level is still latched, so reporting success
+                            // here is exactly how the UI ended up showing Auto while the fans
+                            // stayed at ~6000 RPM (8F1C field log, 2026-12-04).
+                            _logging?.Error($"Preset '{preset.Name}': BIOS auto was accepted but the V1 manual fan floor could not be cleared; keeping the previous fan mode instead of claiming Auto");
+                            return false;
+                        }
+                        LogAutoHandoffReadback($"preset '{preset.Name}'", levelBeforeFloorClear, settleMs: 0);
                     }
                     else
                     {
                         // Non-default mode - start countdown extension to keep it active
                         StartCountdownExtension();
                     }
+
+                    IsManualControlActive = false;
+                    _isMaxModeActive = false;          // Clear max mode flag
+                    _lastManualFanPercent = -1;
+                    _lastMode = mode;
                     
                     // NOTE: GPU Power Boost is now controlled independently via System tab
                     // We no longer override the user's GPU power setting when applying fan presets
@@ -1101,6 +1119,10 @@ namespace OmenCore.Hardware
                 // transition; the reset sequence already ensures a clean state.
                 _lastProfileSwitch = DateTime.MinValue;
 
+                // Snapshot the commanded level so the handoff can be reported with a real
+                // before/after readback instead of trusting the WMI call's return value.
+                var levelBeforeHandoff = ReadFanLevelSnapshot();
+
                 // Set default mode to restore automatic control
                 if (_wmiBios.SetFanMode(HpWmiBios.FanMode.Default))
                 {
@@ -1109,17 +1131,26 @@ namespace OmenCore.Hardware
                         return false;
                     }
 
+                    // V1 auto-mode floor clear (GitHub #100 Bug #4):
+                    // Explicitly clear the manual fan level register so BIOS thermal
+                    // management can drop fans to 0 RPM at idle. Safe here since
+                    // SetFanMode(Default) already put BIOS in auto-control mode.
+                    // If this command fails, do NOT report a successful handoff: on a board
+                    // where Max went through SetFanLevel (the ceiling fallback, 8F1C), the
+                    // manual level is still latched and the UI would claim Auto while the
+                    // fans stay at maximum. Keep the previous mode instead.
+                    if (!ClearV1AutoModeFloor("restore auto control"))
+                    {
+                        _logging?.Error("Restore auto control: BIOS auto mode was accepted but the V1 manual fan floor could not be cleared; keeping the previous mode instead of claiming Auto");
+                        return false;
+                    }
+
                     IsManualControlActive = false;
                     _isMaxModeActive = false;
                     _lastManualFanPercent = -1;
                     _lastMode = HpWmiBios.FanMode.Default;
 
-                    // V1 auto-mode floor clear (GitHub #100 Bug #4):
-                    // Explicitly clear the manual fan level register so BIOS thermal
-                    // management can drop fans to 0 RPM at idle. Safe here since
-                    // SetFanMode(Default) already put BIOS in auto-control mode.
-                    ClearV1AutoModeFloor("restore auto control");
-
+                    LogAutoHandoffReadback("restore auto control", levelBeforeHandoff, settleMs: 500);
                     _logging?.Info("✓ Restored automatic fan control");
                     return true;
                 }
@@ -1137,9 +1168,10 @@ namespace OmenCore.Hardware
         /// Some HP BIOS versions require multiple steps to properly exit max mode.
         /// Based on OmenMon's approach and user feedback from Issue #7.
         /// </summary>
-        private void ResetFromMaxMode()
+        private bool ResetFromMaxMode()
         {
             _logging?.Info("Executing MAX mode reset sequence...");
+            var floorClearOk = true;
             
             try
             {
@@ -1190,7 +1222,7 @@ namespace OmenCore.Hardware
                         _logging?.Info("  Step 3: SetFanLevel(20, 20) succeeded (V1 krpm hint)");
                     }
 
-                    ClearV1AutoModeFloor("max-mode reset");
+                    floorClearOk = ClearV1AutoModeFloor("max-mode reset");
                 }
                 else
                 {
@@ -1205,7 +1237,10 @@ namespace OmenCore.Hardware
             catch (Exception ex)
             {
                 _logging?.Warn($"MAX mode reset sequence error: {ex.Message}");
+                return false;
             }
+
+            return floorClearOk;
         }
         
         /// <summary>
@@ -2163,28 +2198,74 @@ namespace OmenCore.Hardware
             return false;
         }
 
-        private void ClearV1AutoModeFloor(string context)
+        /// <summary>
+        /// Clears a manual fan-level floor left behind by Max/curve writes. Returns false only
+        /// when the write was attempted and the firmware rejected it; boards where the profile
+        /// deliberately skips the write return true (nothing was attempted, so nothing failed).
+        /// </summary>
+        private bool ClearV1AutoModeFloor(string context)
         {
             if (_maxFanLevel >= 100)
             {
                 _logging?.Info("  V2 auto-mode handoff: skipped SetFanLevel(0, 0); percentage-scale firmware uses SetFanMode(Default) only");
-                return;
+                return true;
             }
 
             if (!_allowV1AutoModeFloorClear)
             {
                 _logging?.Info($"  V1 auto-mode handoff: skipped SetFanLevel(0, 0) during {context}; conservative WMI profile avoids manual-zero fan stops");
-                return;
+                return true;
             }
 
             System.Threading.Thread.Sleep(50);
             if (_wmiBios.SetFanLevel(0, 0))
             {
                 _logging?.Info($"  V1 auto-mode floor clear: SetFanLevel(0, 0) succeeded during {context}");
+                return true;
             }
-            else
+
+            _logging?.Warn($"  V1 auto-mode floor clear failed during {context}");
+            return false;
+        }
+
+        /// <summary>
+        /// One read of the firmware's commanded fan level. Used only to report a handoff with a
+        /// real before/after value; returns null when the read is unavailable.
+        /// </summary>
+        private (byte fan1, byte fan2)? ReadFanLevelSnapshot()
+        {
+            try
             {
-                _logging?.Warn($"  V1 auto-mode floor clear failed during {context}");
+                return _wmiBios.GetFanLevel();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Logs what the firmware reports after an Auto/Default handoff. This is deliberately
+        /// diagnostics-only: an elevated level right after the handoff can be the BIOS curve
+        /// holding speed for a hot CPU, so it must not be turned into a hard failure. A failed
+        /// floor-clear command is a hard failure and is reported by the caller instead.
+        /// </summary>
+        private void LogAutoHandoffReadback(string context, (byte fan1, byte fan2)? before, int settleMs)
+        {
+            if (settleMs > 0)
+            {
+                System.Threading.Thread.Sleep(settleMs);
+            }
+
+            var after = ReadFanLevelSnapshot();
+            static string Format((byte fan1, byte fan2)? value) =>
+                value.HasValue ? $"{value.Value.fan1}/{value.Value.fan2}" : "n/a";
+
+            _logging?.Info($"Auto handoff readback ({context}): fan level {Format(before)} -> {Format(after)}");
+
+            if (!_allowV1AutoModeFloorClear && _maxFanLevel < 100)
+            {
+                _logging?.Warn("Auto handoff on the conservative V1 profile: SetFanLevel(0,0) was not sent, so a manual floor left by an earlier Max/preset may keep the fans elevated");
             }
         }
 
