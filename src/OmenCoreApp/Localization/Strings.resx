@@ -5249,6 +5249,12 @@
   <data name="DashboardViewModel_SourceWmiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS (Self-Sustaining)</value>
   </data>
+  <data name="DashboardView_MonitoringSourceFormat" xml:space="preserve">
+    <value> • Source: {0}</value>
+  </data>
+  <data name="DashboardView_NoMonitoringSource" xml:space="preserve">
+    <value>No source</value>
+  </data>
   <data name="DashboardViewModel_SourceWmiNvapiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS + NVAPI (Self-Sustaining)</value>
   </data>
@@ -9391,6 +9397,9 @@
   </data>
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Safe Mode expired — startup window complete</value>
+  </data>
+  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
+    <value>Automatic fan control was requested, but the firmware did not confirm the handoff. The previous fan mode was kept; check the fan log or try again.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Fan Mode</value>

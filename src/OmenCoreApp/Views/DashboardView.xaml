@@ -99,7 +99,7 @@
                                  <TextBlock Text="{Binding MonitoringHealthLabel}" Style="{StaticResource StatusVisualText}" Tag="{Binding MonitoringVisualState}"/>
                              </StackPanel>
                          </Border>
-                         <TextBlock Text="{Binding MonitoringSourceText, StringFormat=' • Source: {0}'}" FontSize="11" Opacity="0.7" Foreground="{StaticResource TextSecondaryBrush}"/>
+                         <TextBlock Text="{Binding MonitoringSourceLine}" FontSize="11" Opacity="0.7" Foreground="{StaticResource TextSecondaryBrush}"/>
                          <TextBlock Text="{Binding LastSampleAge, StringFormat=' ({0})'}" FontSize="10" Opacity="0.5" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>

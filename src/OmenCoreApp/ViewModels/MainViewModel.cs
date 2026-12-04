@@ -436,6 +436,7 @@ namespace OmenCore.ViewModels
                 if (_general == null)
                 {
                     _general = new GeneralViewModel(_fanService, _performanceModeService, _configService, _logging, _systemInfoService);
+                    _general.AutoHandoffFailed += (title, message) => _notificationService.ShowError(title, message);
                     // Keep FanControl lazy; wire it only if something else already loaded it.
                     _general.SetFanControlViewModel(_fanControl);
                     // Keep SystemControl lazy; wire it only if something else already loaded it.
@@ -4312,9 +4313,15 @@ namespace OmenCore.ViewModels
                     var currentPreset = FanControl?.SelectedPreset;
                     if (currentPreset?.Name == "Max")
                     {
-                        _fanService.ApplyAutoMode();
-                        FanControl?.SelectPresetByNameNoApplyAndSave("Auto");
-                        ShowHotkeyOsd(Strings.Main_FanModeTitle, Strings.Main_HotkeyOsdAutoBios, Strings.Main_HotkeyOsdOmenKey);
+                        if (_fanService.ApplyAutoMode())
+                        {
+                            FanControl?.SelectPresetByNameNoApplyAndSave("Auto");
+                            ShowHotkeyOsd(Strings.Main_FanModeTitle, Strings.Main_HotkeyOsdAutoBios, Strings.Main_HotkeyOsdOmenKey);
+                        }
+                        else
+                        {
+                            _notificationService.ShowError(Strings.Main_FanModeTitle, Strings.FanMode_AutoHandoffFailed);
+                        }
                     }
                     else
                     {

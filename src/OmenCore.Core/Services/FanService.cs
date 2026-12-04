@@ -672,10 +672,20 @@ namespace OmenCore.Services
             {
                 DisableCurve();
                 var restored = RestoreAutoControlSerialized();
-                _activePreset = null;
-                _currentFanMode = "Auto";
-                RecordFanCommand("RestoreAutoControl", "BIOS auto", restored, restored ? "BIOS auto fan control restored" : "Controller returned false");
-                _logging.Info("✓ BIOS auto fan control restored");
+                if (restored)
+                {
+                    _activePreset = null;
+                    _currentFanMode = "Auto";
+                    RecordFanCommand("RestoreAutoControl", "BIOS auto", true, "BIOS auto fan control restored");
+                    _logging.Info("✓ BIOS auto fan control restored");
+                }
+                else
+                {
+                    // Keep the previous preset/mode: the firmware did not confirm the handoff,
+                    // so claiming Auto here is what made the UI disagree with the hardware.
+                    RecordFanCommand("RestoreAutoControl", "BIOS auto", false, "Controller returned false");
+                    _logging.Error("Restore auto control was not confirmed by the controller; keeping the previous fan mode");
+                }
             }
             catch (Exception ex)
             {

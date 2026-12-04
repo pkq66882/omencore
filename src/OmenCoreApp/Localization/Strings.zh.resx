@@ -5245,6 +5245,12 @@
   <data name="DashboardViewModel_SourceWmiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS（自主运行）</value>
   </data>
+  <data name="DashboardView_MonitoringSourceFormat" xml:space="preserve">
+    <value> • 来源：{0}</value>
+  </data>
+  <data name="DashboardView_NoMonitoringSource" xml:space="preserve">
+    <value>无数据源</value>
+  </data>
   <data name="DashboardViewModel_SourceWmiNvapiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS + NVAPI（自主运行）</value>
   </data>
@@ -9387,6 +9393,9 @@
   </data>
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 安全模式已到期——启动保护窗口结束</value>
+  </data>
+  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
+    <value>已请求切换到自动风扇控制，但固件未确认切换。界面已保留原来的风扇模式；请查看风扇日志或重试。</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>风扇模式</value>

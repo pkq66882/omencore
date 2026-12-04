@@ -77,6 +77,12 @@ namespace OmenCore.ViewModels
         private const double UiProjectionPowerDelta = 1.0;
         private const int UiProjectionFanRpmDelta = 120;
 
+        /// <summary>
+        /// Raised when a fan handoff could not be confirmed by the firmware. The shell subscribes
+        /// and shows a user-visible error; the view model itself only has a logger.
+        /// </summary>
+        public event Action<string, string>? AutoHandoffFailed;
+
         public GeneralViewModel(
             FanService fanService,
             PerformanceModeService performanceModeService,
@@ -505,6 +511,7 @@ namespace OmenCore.ViewModels
                     // previously applied mode, so the badge/chip below revert instead of
                     // claiming Auto while the fans are still under manual control.
                     _logging.Error("Balanced profile: BIOS auto fan handoff was not confirmed; the UI keeps the previous fan mode. Check the fan log for the floor-clear/readback result.");
+                    AutoHandoffFailed?.Invoke(Strings.Main_FanModeTitle, Strings.FanMode_AutoHandoffFailed);
                 }
                 
                 // v2.8.6: Sync OMEN tab performance mode display; v3.8.1: also persist (GitHub #145)

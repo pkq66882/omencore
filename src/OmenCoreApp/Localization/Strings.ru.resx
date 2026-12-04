@@ -5245,6 +5245,12 @@
   <data name="DashboardViewModel_SourceWmiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS (самообеспечение)</value>
   </data>
+  <data name="DashboardView_MonitoringSourceFormat" xml:space="preserve">
+    <value> • Источник: {0}</value>
+  </data>
+  <data name="DashboardView_NoMonitoringSource" xml:space="preserve">
+    <value>Нет источника</value>
+  </data>
   <data name="DashboardViewModel_SourceWmiNvapiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS + NVAPI (самообеспечение)</value>
   </data>
@@ -9387,6 +9393,9 @@
   </data>
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Безопасный режим завершён — окно запуска истекло</value>
+  </data>
+  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
+    <value>Запрошено автоматическое управление вентиляторами, но прошивка не подтвердила переключение. Предыдущий режим сохранён; проверьте журнал вентиляторов или повторите попытку.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Режим вентиляторов</value>

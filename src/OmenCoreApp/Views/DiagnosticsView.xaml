@@ -51,7 +51,7 @@
                         <TextBlock Text="{Binding Dashboard.MonitoringHealthStatusText}" FontSize="13" Margin="0,0,0,6" />
 
                         <TextBlock Text="{x:Static loc:Strings.DiagnosticsView_Source}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0"/>
-                        <TextBlock Text="{Binding Dashboard.MonitoringSourceText}" FontSize="13" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding Dashboard.MonitoringSourceDisplay}" FontSize="13" Margin="0,0,0,6" />
 
                         <TextBlock Text="{x:Static loc:Strings.DiagnosticsView_LastSampleAge}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0"/>
                         <TextBlock Text="{Binding Dashboard.LastSampleAge}" FontSize="13" Margin="0,0,0,6" />
@@ -76,7 +76,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0">
                         <TextBlock Text="{x:Static loc:Strings.HardwareMonitoringDashboard_ActiveAlerts}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                         <TextBlock Text="{x:Static loc:Strings.DiagnosticsView_Backend}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="{Binding Dashboard.MonitoringSourceText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Dashboard.MonitoringSourceDisplay}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
 
                         <TextBlock Text="{x:Static loc:Strings.DiagnosticsView_WorkerTimeouts}" FontWeight="SemiBold" Margin="0,8,0,0"/>
                         <TextBlock Text="{Binding HardwareMonitoringService.ConsecutiveTimeouts}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />

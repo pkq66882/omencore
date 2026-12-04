@@ -686,7 +686,7 @@
     <value>Güç artışını uygula</value>
   </data>
   <data name="AdvancedView_PowerGainBaseFormat" xml:space="preserve">
-    <value>Paylaşılan CPU+GPU bütçesine {1} W varsayılan değerine kadar {0} W ekler; NVIDIA Dynamic Boost bu bütçeden güç çeker.</value>
+    <value>Paylaşılan CPU+GPU bütçesine (varsayılan {1} W) en fazla {0} W ekler; NVIDIA Dynamic Boost bu bütçeden güç çeker.</value>
   </data>
   <data name="AdvancedView_GpuSwitchingAdvancedOptimus" xml:space="preserve">
     <value>GPU Geçişi (Advanced Optimus)</value>
@@ -5245,6 +5245,12 @@
   <data name="DashboardViewModel_SourceWmiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS (kendini sürdürme)</value>
   </data>
+  <data name="DashboardView_MonitoringSourceFormat" xml:space="preserve">
+    <value> • Kaynak: {0}</value>
+  </data>
+  <data name="DashboardView_NoMonitoringSource" xml:space="preserve">
+    <value>Kaynak yok</value>
+  </data>
   <data name="DashboardViewModel_SourceWmiNvapiSelfSustaining" xml:space="preserve">
     <value>WMI BIOS + NVAPI (kendini sürdürme)</value>
   </data>
@@ -9387,6 +9393,9 @@
   </data>
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Güvenli Mod süresi doldu — başlangıç penceresi tamamlandı</value>
+  </data>
+  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
+    <value>Otomatik fan denetimi istendi ancak ürün yazılımı geçişi doğrulamadı. Önceki fan modu korundu; fan günlüğünü kontrol edin veya yeniden deneyin.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Fan Modu</value>

@@ -2046,6 +2046,8 @@ namespace OmenCore.Localization
 
     public static string DashboardViewModel_SourceWmiNvapiSelfSustaining => Get(nameof(DashboardViewModel_SourceWmiNvapiSelfSustaining));
     public static string DashboardViewModel_SourceWmiSelfSustaining => Get(nameof(DashboardViewModel_SourceWmiSelfSustaining));
+    public static string DashboardView_MonitoringSourceFormat => Get(nameof(DashboardView_MonitoringSourceFormat));
+    public static string DashboardView_NoMonitoringSource => Get(nameof(DashboardView_NoMonitoringSource));
     public static string DiagnosticsView_EstimatedFromFanLevel => Get(nameof(DiagnosticsView_EstimatedFromFanLevel));
     public static string Monitor_QualityFair => Get(nameof(Monitor_QualityFair));
     public static string Monitor_QualityGood => Get(nameof(Monitor_QualityGood));
@@ -3507,6 +3509,7 @@ namespace OmenCore.Localization
     public static string Main_FanModeApplyFailedVictusFormat => Get(nameof(Main_FanModeApplyFailedVictusFormat));
     public static string Main_FanModePresetNotFoundFormat => Get(nameof(Main_FanModePresetNotFoundFormat));
     public static string Main_FanModeTitle => Get(nameof(Main_FanModeTitle));
+    public static string FanMode_AutoHandoffFailed => Get(nameof(FanMode_AutoHandoffFailed));
     public static string Main_GpuPowerSetFormat => Get(nameof(Main_GpuPowerSetFormat));
     public static string Main_GpuPowerTitle => Get(nameof(Main_GpuPowerTitle));
     public static string Main_HotkeyOsdAutoBios => Get(nameof(Main_HotkeyOsdAutoBios));

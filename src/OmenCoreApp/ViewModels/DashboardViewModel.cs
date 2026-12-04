@@ -744,6 +744,8 @@ namespace OmenCore.ViewModels
             OnPropertyChanged(nameof(CpuFanDisplay));
             OnPropertyChanged(nameof(GpuFanDisplay));
             OnPropertyChanged(nameof(MonitoringSourceText));
+            OnPropertyChanged(nameof(MonitoringSourceLine));
+            OnPropertyChanged(nameof(MonitoringSourceDisplay));
             OnPropertyChanged(nameof(LastSampleAge));
         }
 
@@ -941,6 +943,16 @@ namespace OmenCore.ViewModels
             .Replace("WMI BIOS + NVAPI (Self-Sustaining)", Strings.DashboardViewModel_SourceWmiNvapiSelfSustaining)
             .Replace("WMI BIOS (Self-Sustaining)", Strings.DashboardViewModel_SourceWmiSelfSustaining)
             .Replace(" | CPU Authority: ", "\n" + Strings.DashboardViewModel_CpuAuthorityLabel);
+
+        /// <summary>Monitoring source with the localized "Source:" prefix, or empty when unknown.</summary>
+        public string MonitoringSourceLine => string.IsNullOrWhiteSpace(MonitoringSourceText)
+            ? string.Empty
+            : string.Format(Strings.DashboardView_MonitoringSourceFormat, MonitoringSourceText);
+
+        /// <summary>Monitoring source for standalone labels, with a localized fallback.</summary>
+        public string MonitoringSourceDisplay => string.IsNullOrWhiteSpace(MonitoringSourceText)
+            ? Strings.DashboardView_NoMonitoringSource
+            : MonitoringSourceText;
         
         /// <summary>
         /// Color for health status indicator.
@@ -1019,6 +1031,8 @@ namespace OmenCore.ViewModels
                 OnPropertyChanged(nameof(MonitoringHealthLabel));
                 OnPropertyChanged(nameof(MonitoringHealthColor));
                 OnPropertyChanged(nameof(MonitoringSourceText));
+            OnPropertyChanged(nameof(MonitoringSourceLine));
+            OnPropertyChanged(nameof(MonitoringSourceDisplay));
                 OnPropertyChanged(nameof(IsTelemetryStale));
                 OnPropertyChanged(nameof(TelemetryStateBannerText));
             });
@@ -1156,6 +1170,8 @@ namespace OmenCore.ViewModels
                     OnPropertyChanged(nameof(BatteryHealthSummary));
                     OnPropertyChanged(nameof(HasLiveData));
                     OnPropertyChanged(nameof(MonitoringSourceText));
+            OnPropertyChanged(nameof(MonitoringSourceLine));
+            OnPropertyChanged(nameof(MonitoringSourceDisplay));
                 }
                 else if (latest != null)
                 {

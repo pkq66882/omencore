@@ -504,11 +504,11 @@ namespace OmenCore.Hardware
                 {
                     if (!ResetFromMaxMode())
                     {
-                        // The reset could not clear the manual floor Max left behind, so the
-                        // requested mode would only be a label change on top of a latched fan
-                        // level. Keep the previous state instead of reporting success.
-                        _logging?.Error($"Preset '{preset.Name}': could not clear the manual fan floor left by Max; keeping the previous fan mode instead of claiming '{preset.Name}'");
-                        return false;
+                        // Do not block the target mode here: ClearV1AutoModeFloor failures are
+                        // already fatal on the Auto/Default path below. For Quiet/Performance a
+                        // mode change can release the floor by itself, and refusing to switch
+                        // would trap every V1 board that rejects SetFanLevel(0,0) on Max.
+                        _logging?.Warn($"Preset '{preset.Name}': the Max reset could not confirm the manual fan floor clear; continuing, the target mode may still release it");
                     }
                 }
 
