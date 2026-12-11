@@ -1507,6 +1507,15 @@
   <data name="FanControlView_Gpu" xml:space="preserve">
     <value>GPU：</value>
   </data>
+  <data name="FanDiag_ErrorDesktopBlocked" xml:space="preserve">
+    <value>风扇控制已在 OMEN 台式机上禁用。</value>
+  </data>
+  <data name="FanDiag_ErrorNoBackend" xml:space="preserve">
+    <value>没有可用的风扇控制后端。</value>
+  </data>
+  <data name="FanDiag_ErrorWmiFalse" xml:space="preserve">
+    <value>WMI 调用返回失败。</value>
+  </data>
   <data name="FanDiagnosticsView_SelectedFan" xml:space="preserve">
     <value>所选风扇</value>
   </data>

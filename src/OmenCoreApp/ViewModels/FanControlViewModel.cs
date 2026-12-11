@@ -1803,7 +1803,7 @@ namespace OmenCore.ViewModels
             }
             else
             {
-                var firstFailure = results.FirstOrDefault(r => !r.VerificationPassed)?.ErrorMessage;
+                var firstFailure = DisplayNames.FanVerificationError(results.FirstOrDefault(r => !r.VerificationPassed)?.ErrorMessage);
                 CurveApplyStatus = string.IsNullOrWhiteSpace(firstFailure)
                     ? string.Format(Strings.FanControl_StatusVerifyNoChangeFormat, sourceLabel)
                     : string.Format(Strings.FanControl_StatusVerifyWarningFormat, sourceLabel, firstFailure);

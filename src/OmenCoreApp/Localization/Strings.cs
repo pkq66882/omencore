@@ -521,6 +521,9 @@ namespace OmenCore.Localization
     public static string FanDiagnosticsView_Rpm => Get(nameof(FanDiagnosticsView_Rpm));
     public static string FanDiagnosticsView_RunGuidedFanVerification => Get(nameof(FanDiagnosticsView_RunGuidedFanVerification));
     public static string FanDiagnosticsView_SelectedFan => Get(nameof(FanDiagnosticsView_SelectedFan));
+    public static string FanDiag_ErrorDesktopBlocked => Get(nameof(FanDiag_ErrorDesktopBlocked));
+    public static string FanDiag_ErrorNoBackend => Get(nameof(FanDiag_ErrorNoBackend));
+    public static string FanDiag_ErrorWmiFalse => Get(nameof(FanDiag_ErrorWmiFalse));
     public static string FanDiagnosticsView_SourceOfRpmDataEcDirectEcReadHwmonLibrehar => Get(nameof(FanDiagnosticsView_SourceOfRpmDataEcDirectEcReadHwmonLibrehar));
     public static string FanDiagnosticsView_TargetPercent => Get(nameof(FanDiagnosticsView_TargetPercent));
     public static string FanDiagnosticsView_Tests3060100 => Get(nameof(FanDiagnosticsView_Tests3060100));

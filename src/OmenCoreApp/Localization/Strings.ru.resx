@@ -1507,6 +1507,15 @@
   <data name="FanControlView_Gpu" xml:space="preserve">
     <value>GPU: </value>
   </data>
+  <data name="FanDiag_ErrorDesktopBlocked" xml:space="preserve">
+    <value>Управление вентиляторами отключено на настольных ПК OMEN.</value>
+  </data>
+  <data name="FanDiag_ErrorNoBackend" xml:space="preserve">
+    <value>Нет доступного бэкенда управления вентиляторами.</value>
+  </data>
+  <data name="FanDiag_ErrorWmiFalse" xml:space="preserve">
+    <value>Вызов WMI вернул false.</value>
+  </data>
   <data name="FanDiagnosticsView_SelectedFan" xml:space="preserve">
     <value>Выбранный вентилятор</value>
   </data>

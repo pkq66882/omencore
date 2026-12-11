@@ -1511,6 +1511,15 @@
   <data name="FanControlView_Gpu" xml:space="preserve">
     <value>GPU: </value>
   </data>
+  <data name="FanDiag_ErrorDesktopBlocked" xml:space="preserve">
+    <value>Fan control is disabled on OMEN desktops.</value>
+  </data>
+  <data name="FanDiag_ErrorNoBackend" xml:space="preserve">
+    <value>No fan control backend available.</value>
+  </data>
+  <data name="FanDiag_ErrorWmiFalse" xml:space="preserve">
+    <value>WMI call returned false.</value>
+  </data>
   <data name="FanDiagnosticsView_SelectedFan" xml:space="preserve">
     <value>Selected Fan</value>
   </data>

@@ -45,6 +45,19 @@ namespace OmenCore.Utils
             };
         }
 
+        /// <summary>
+        /// Localized label for a fan-verification error message. The Core service reports these as
+        /// canonical English (they also feed logs/exports); the UI maps the known ones here.
+        /// Unknown messages pass through unchanged.
+        /// </summary>
+        public static string FanVerificationError(string? message) => message switch
+        {
+            "Fan control is disabled on OMEN desktops" => Strings.FanDiag_ErrorDesktopBlocked,
+            "No fan control backend available" => Strings.FanDiag_ErrorNoBackend,
+            "WMI call returned false" => Strings.FanDiag_ErrorWmiFalse,
+            _ => message ?? string.Empty
+        };
+
         /// <summary>Localized label for a built-in performance mode name.</summary>
         public static string PerformanceModeName(string? name)
         {

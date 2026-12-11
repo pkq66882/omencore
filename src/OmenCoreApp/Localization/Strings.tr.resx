@@ -1507,6 +1507,15 @@
   <data name="FanControlView_Gpu" xml:space="preserve">
     <value>GPU:</value>
   </data>
+  <data name="FanDiag_ErrorDesktopBlocked" xml:space="preserve">
+    <value>OMEN masaüstü bilgisayarlarında fan denetimi devre dışı.</value>
+  </data>
+  <data name="FanDiag_ErrorNoBackend" xml:space="preserve">
+    <value>Kullanılabilir fan denetimi arka ucu yok.</value>
+  </data>
+  <data name="FanDiag_ErrorWmiFalse" xml:space="preserve">
+    <value>WMI çağrısı false döndürdü.</value>
+  </data>
   <data name="FanDiagnosticsView_SelectedFan" xml:space="preserve">
     <value>Seçili Fan</value>
   </data>
