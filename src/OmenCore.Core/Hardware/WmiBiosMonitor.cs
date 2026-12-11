@@ -117,7 +117,10 @@ namespace OmenCore.Hardware
         private const int CpuAuthorityMismatchConfirmReadings = 2;
         private const int CpuFallbackHoldSeconds = 120;
         private const double MaxAcpiDeltaFromWmiC = 18.0;
-        private const int CpuFallbackReadTimeoutMs = 500;
+        // #282: the worker client waits up to WorkerSampleWaitMs for a fresh sample and then returns its cached one.
+        // An outer budget equal to that wait always expired first, so a slow worker tripped the 30 s cooldown and the
+        // frozen ACPI value stayed on screen. The margin lets the inner wait finish and hand back the cached sample.
+        internal const int CpuFallbackReadTimeoutMs = LibreHardwareMonitorImpl.WorkerSampleWaitMs + 150;
         private const int CpuFallbackReadBaseCooldownSeconds = 30;
         private const int CpuFallbackReadCooldownSeconds = CpuFallbackReadBaseCooldownSeconds;
         private const int CpuFallbackReadMaxCooldownSeconds = 300;
@@ -2683,8 +2686,15 @@ namespace OmenCore.Hardware
             var isUnchangedFrozenValue = isFrozen && Math.Abs(acpiTemp - lastAcpiReading) < 0.1;
             var outlierRejectionApplies = !isFrozen || isUnchangedFrozenValue;
 
-            return !outlierRejectionApplies || Math.Abs(acpiTemp - cachedCpuTemp) <= maxDeltaFromCached;
+            // Reading cooler is the unsafe direction: it lowers fan curves and hides heat from thermal
+            // protection. Victus 16-r0xxx boards (8BBE #198/#279, 8BC2 #227) name a skin zone TZ00 that
+            // sits at 27.9 C; at idle it was within 18 C of the WMI reading and took CPU authority.
+            return !outlierRejectionApplies ||
+                   (acpiTemp >= cachedCpuTemp - MaxAcpiCoolerThanCachedC &&
+                    acpiTemp <= cachedCpuTemp + maxDeltaFromCached);
         }
+
+        internal const double MaxAcpiCoolerThanCachedC = 10.0;
 
         // Real HP ACPI thermal zone names vary by board and are not a documented contract, but
         // these substrings have shown up identifying the CPU zone across multiple models.
