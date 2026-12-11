@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using FluentAssertions;
 using OmenCore.Models;
@@ -66,6 +69,69 @@ namespace OmenCoreApp.Tests.Services
             public bool ApplyThrottlingMitigation() => true;
             public bool VerifyMaxApplied(out string details) { details = "ok"; return true; }
             public void Dispose() { }
+        }
+
+        [Fact]
+        public async Task ExportUnderZhCulture_StaysCanonicalEnglish()
+        {
+            var previousUi = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            var previousDefault = CultureInfo.DefaultThreadCurrentUICulture;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("zh");
+            System.Threading.Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfo("zh");
+
+            try
+            {
+                var svc = new DiagnosticExportService(_logging, _tempDir);
+                var zipPath = await svc.CollectAndExportAsync();
+
+                using var zip = ZipFile.OpenRead(zipPath);
+                var offenders = new List<string>();
+                foreach (var entry in zip.Entries)
+                {
+                    var name = entry.FullName.Replace('\\', '/');
+                    if (!(name.EndsWith(".txt") || name.EndsWith(".json") || name.EndsWith(".md")))
+                    {
+                        continue;
+                    }
+
+                    // Logs are captured text and system-info files quote Windows' own localized
+                    // OS/CPU captions; both are upstream's documented boundary.
+                    if (name.StartsWith("logs/", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("system-info", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("system_info", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("environment", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    using var reader = new StreamReader(entry.Open());
+                    var text = reader.ReadToEnd();
+                    foreach (var line in text.Split('\n'))
+                    {
+                        if (!Regex.IsMatch(line, "[\u4e00-\u9fff]"))
+                        {
+                            continue;
+                        }
+
+                        // Windows' own event-log text is localized on a Chinese OS. The static
+                        // label on the same line is canonical English, which is the part this
+                        // export owns; upstream has the same boundary (see R48 report).
+                        if (line.Contains("unexpected restart (power loss or crash)", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        offenders.Add(name + " => " + line.Trim());
+                    }
+                }
+
+                offenders.Should().BeEmpty("diagnostic export text must stay canonical English even when the UI is Chinese");
+            }
+            finally
+            {
+                CultureInfo.DefaultThreadCurrentUICulture = previousDefault;
+                System.Threading.Thread.CurrentThread.CurrentUICulture = previousUi;
+            }
         }
 
         [Fact]
