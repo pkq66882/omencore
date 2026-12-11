@@ -543,49 +543,73 @@ namespace OmenCore.Hardware
                         // Auto/Default mode - stop countdown extension, let BIOS handle it
                         StopCountdownExtension();
 
-                        // V1 transition kick (GitHub #102 — OMEN 17-ck1xxx fans stay at 100% after
-                        // switching from Performance to Balanced/Quiet):
-                        // On V1 systems (MaxFanLevel=55, krpm scale), some BIOS versions accept
-                        // SetFanMode(Default) without actually reducing the fan hardware state from
-                        // a prior Performance command. Sending an explicit SetFanLevel(20,20) —
-                        // the same transition hint used in ResetFromMaxMode() — gives the EC a
-                        // concrete duty-cycle target to ramp from, forcing the state change.
-                        // Only applied when we were actually in Performance mode; skipped on V2
-                        // systems where SetFanLevel uses percentage scale and 20% is a real target.
-                        bool wasPerformanceMode = previousMode == HpWmiBios.FanMode.Performance ||
-                                                  previousMode == HpWmiBios.FanMode.LegacyPerformance;
-                        if (wasPerformanceMode && _maxFanLevel < 100 && !_skipV1LevelHint)
-                        {
-                            System.Threading.Thread.Sleep(25);
-                            if (_wmiBios.SetFanLevel(20, 20))
-                            {
-                                _logging?.Info("  V1 transition kick: SetFanLevel(20, 20) issued after Performance→Default switch to unblock BIOS fan ramp-down");
-                            }
-                        }
-
-                        // V1 auto-mode floor clear (GitHub #100 Bug #4 — OMEN 16 xd0xxx fans
-                        // remain at 200-300 RPM minimum in auto mode):
-                        // After SetFanMode(Default), BIOS auto control is active, but the last
-                        // manual fan level may still act as a floor. Sending SetFanLevel(0,0)
-                        // explicitly clears this, allowing the BIOS thermal curve to spin down
-                        // fans to 0 RPM at idle. Safe to send after SetFanMode(Default) since
-                        // BIOS auto mode is already active — this is not a hard-stop command.
+                        // EC BIOS-control toggle first. The WMI fan commands put the EC into
+                        // manual fan control (EC[0x62]=0x06); no WMI command clears it again, so a
+                        // mode switch or a level write can leave the fans pinned until the 120 s
+                        // auto-revert timer expires. That is the 8F1C "Auto is stuck" root cause.
+                        // When the release is confirmed, skip the level hint/floor clear: those
+                        // writes would re-arm manual mode.
                         var levelBeforeFloorClear = ReadFanLevelSnapshot();
-                        if (!ClearV1AutoModeFloor("preset auto handoff"))
+                        bool ecReleased = EcBiosControlRelease.TryRelease(
+                            _ecAccess, _logging, $"preset '{preset.Name}' auto handoff");
+
+                        if (ecReleased)
                         {
-                            // The WMI mode write was accepted but the floor clear was not. On a
-                            // board where Max was applied through SetFanLevel (the ceiling
-                            // fallback), the manual level is still latched, so reporting success
-                            // here is exactly how the UI ended up showing Auto while the fans
-                            // stayed at ~6000 RPM (8F1C field log, 2026-12-04).
-                            _logging?.Error($"Preset '{preset.Name}': BIOS auto was accepted but the V1 manual fan floor could not be cleared; keeping the previous fan mode instead of claiming Auto");
-                            return false;
+                            _logging?.Info("  EC BIOS control restored; skipping V1 level hint/floor clear because they re-arm manual mode");
+                        }
+                        else
+                        {
+                            // V1 transition kick (GitHub #102 — OMEN 17-ck1xxx fans stay at 100% after
+                            // switching from Performance to Balanced/Quiet):
+                            // On V1 systems (MaxFanLevel=55, krpm scale), some BIOS versions accept
+                            // SetFanMode(Default) without actually reducing the fan hardware state from
+                            // a prior Performance command. Sending an explicit SetFanLevel(20,20) —
+                            // the same transition hint used in ResetFromMaxMode() — gives the EC a
+                            // concrete duty-cycle target to ramp from, forcing the state change.
+                            // Only applied when we were actually in Performance mode; skipped on V2
+                            // systems where SetFanLevel uses percentage scale and 20% is a real target.
+                            bool wasPerformanceMode = previousMode == HpWmiBios.FanMode.Performance ||
+                                                      previousMode == HpWmiBios.FanMode.LegacyPerformance;
+                            if (wasPerformanceMode && _maxFanLevel < 100 && !_skipV1LevelHint)
+                            {
+                                System.Threading.Thread.Sleep(25);
+                                if (_wmiBios.SetFanLevel(20, 20))
+                                {
+                                    _logging?.Info("  V1 transition kick: SetFanLevel(20, 20) issued after Performance→Default switch to unblock BIOS fan ramp-down");
+                                }
+                            }
+
+                            // V1 auto-mode floor clear (GitHub #100 Bug #4 — OMEN 16 xd0xxx fans
+                            // remain at 200-300 RPM minimum in auto mode):
+                            // After SetFanMode(Default), BIOS auto control is active, but the last
+                            // manual fan level may still act as a floor. Sending SetFanLevel(0,0)
+                            // explicitly clears this, allowing the BIOS thermal curve to spin down
+                            // fans to 0 RPM at idle. Safe to send after SetFanMode(Default) since
+                            // BIOS auto mode is already active — this is not a hard-stop command.
+                            if (!ClearV1AutoModeFloor("preset auto handoff"))
+                            {
+                                // The WMI mode write was accepted but the floor clear was not. On a
+                                // board where Max was applied through SetFanLevel (the ceiling
+                                // fallback), the manual level is still latched, so reporting success
+                                // here is exactly how the UI ended up showing Auto while the fans
+                                // stayed at ~6000 RPM (8F1C field log, 2026-12-04).
+                                _logging?.Error($"Preset '{preset.Name}': BIOS auto was accepted but the V1 manual fan floor could not be cleared and the EC BIOS-control toggle could not be released; keeping the previous fan mode instead of claiming Auto");
+                                return false;
+                            }
                         }
                         LogAutoHandoffReadback($"preset '{preset.Name}'", levelBeforeFloorClear, settleMs: 0);
                     }
                     else
                     {
-                        // Non-default mode - start countdown extension to keep it active
+                        // Non-default mode. BIOS should own the fans under this thermal policy,
+                        // so release the EC manual toggle that the WMI writes armed. Curve
+                        // presets keep manual mode on purpose (the curve engine drives levels).
+                        if (!hasCurvePayload)
+                        {
+                            EcBiosControlRelease.TryRelease(_ecAccess, _logging, $"preset '{preset.Name}' mode handoff");
+                        }
+
+                        // Start countdown extension to keep the thermal policy active
                         StartCountdownExtension();
                     }
 
@@ -1020,6 +1044,15 @@ namespace OmenCore.Hardware
                     }
                 }
 
+                // Thermal-policy switches also go through the EC manual toggle: WMI fan
+                // commands arm 0x62=0x06 and nothing clears it. Keep a user's custom curve
+                // manual (it re-applies its own levels), but hand mode-based changes back.
+                bool keepManualCurve = IsManualControlActive && !_isMaxModeActive;
+                if (!keepManualCurve)
+                {
+                    EcBiosControlRelease.TryRelease(_ecAccess, _logging, $"performance mode '{modeName}'");
+                }
+
                 _lastMode = fanMode;
                 IsManualControlActive = false;
                 _isMaxModeActive = false;
@@ -1131,18 +1164,25 @@ namespace OmenCore.Hardware
                         return false;
                     }
 
-                    // V1 auto-mode floor clear (GitHub #100 Bug #4):
-                    // Explicitly clear the manual fan level register so BIOS thermal
-                    // management can drop fans to 0 RPM at idle. Safe here since
-                    // SetFanMode(Default) already put BIOS in auto-control mode.
-                    // If this command fails, do NOT report a successful handoff: on a board
-                    // where Max went through SetFanLevel (the ceiling fallback, 8F1C), the
-                    // manual level is still latched and the UI would claim Auto while the
-                    // fans stay at maximum. Keep the previous mode instead.
-                    if (!ClearV1AutoModeFloor("restore auto control"))
+                    // EC BIOS-control toggle first. WMI fan commands arm EC[0x62]=0x06
+                    // (manual fan control) and the 120 s auto-revert timer; no WMI command
+                    // clears that toggle, which is why Auto could stay stuck and then
+                    // "eventually work" when the timer expired. Writing 0x62=0x00 is the
+                    // hand-back omen-fan/OmenMon use and what FanController does on EC boards.
+                    bool handoffConfirmed = EcBiosControlRelease.TryRelease(
+                        _ecAccess, _logging, "restore auto control");
+
+                    if (!handoffConfirmed)
                     {
-                        _logging?.Error("Restore auto control: BIOS auto mode was accepted but the V1 manual fan floor could not be cleared; keeping the previous mode instead of claiming Auto");
-                        return false;
+                        // Fallback for boards with no usable EC access: the V1 zero-level floor
+                        // clear. If that command is rejected, do NOT report a successful handoff:
+                        // the manual level is still latched and the UI would claim Auto while the
+                        // fans stay at maximum. Keep the previous mode instead.
+                        if (!ClearV1AutoModeFloor("restore auto control"))
+                        {
+                            _logging?.Error("Restore auto control: BIOS auto mode was accepted but the EC BIOS-control toggle could not be released and the V1 manual fan floor could not be cleared; keeping the previous mode instead of claiming Auto");
+                            return false;
+                        }
                     }
 
                     IsManualControlActive = false;
@@ -1299,6 +1339,11 @@ namespace OmenCore.Hardware
                 // Step 6: Final fan mode reset to Default
                 _logging?.Info("Step 6: Final fan mode reset to Default...");
                 _wmiBios.SetFanMode(HpWmiBios.FanMode.Default);
+
+                // Step 7: Release the EC manual fan-control toggle (0x62) that the WMI writes
+                // above armed. Without this the EC stays in manual mode until its 120 s timer
+                // expires, which is what made "Auto" look broken after an EC reset too.
+                EcBiosControlRelease.TryRelease(_ecAccess, _logging, "EC reset");
                 
                 // Clear internal state
                 IsManualControlActive = false;

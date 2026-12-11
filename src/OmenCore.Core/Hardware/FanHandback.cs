@@ -54,7 +54,17 @@ namespace OmenCore.Hardware
                     logging?.Warn("Fan hand-back: the firmware refused both the Max clear and the Default mode write.");
                 }
 
-                return restored;
+                // The WMI writes arm EC manual fan control (0x62=0x06); only the EC toggle
+                // returns ownership. The live app does this too, but an uninstall/upgrade kills
+                // it first, so the hand-back has to do it here or the fans stay pinned.
+                var ec = EcAccessFactory.GetEcAccess();
+                var ecReleased = EcBiosControlRelease.TryRelease(ec, logging, "uninstall hand-back");
+                if (!ecReleased)
+                {
+                    logging?.Warn("Fan hand-back: EC BIOS-control toggle not released; fans may stay at the last manual level until the EC timer expires.");
+                }
+
+                return restored || ecReleased;
             }
             catch (Exception ex)
             {
