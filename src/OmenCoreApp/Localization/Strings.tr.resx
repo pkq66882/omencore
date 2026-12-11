@@ -9403,8 +9403,8 @@
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Güvenli Mod süresi doldu — başlangıç penceresi tamamlandı</value>
   </data>
-  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
-    <value>Otomatik fan denetimi istendi ancak ürün yazılımı geçişi doğrulamadı. Önceki fan modu korundu; fan günlüğünü kontrol edin veya yeniden deneyin.</value>
+  <data name="FanMode_HandoffFailed" xml:space="preserve">
+    <value>İstenen fan modu ürün yazılımı tarafından doğrulanmadı. Önceki fan modu korundu; fan günlüğünü kontrol edin veya yeniden deneyin.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Fan Modu</value>

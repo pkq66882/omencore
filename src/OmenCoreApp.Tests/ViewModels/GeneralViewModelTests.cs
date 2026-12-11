@@ -43,7 +43,7 @@ namespace OmenCoreApp.Tests.ViewModels
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => Array.Empty<FanTelemetry>();
             public bool ApplyMaxCooling() {  return true; }
             public bool ApplyAutoMode() => true;
-            public void ApplyQuietMode() { }
+            public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => true;
             public bool VerifyMaxApplied(out string details) { details = "stub"; return true; }
             public bool ApplyThrottlingMitigation() => true;

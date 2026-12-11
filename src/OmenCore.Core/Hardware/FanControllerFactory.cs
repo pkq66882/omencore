@@ -74,7 +74,7 @@ namespace OmenCore.Hardware
         // Quick profile methods
         bool ApplyMaxCooling();
         bool ApplyAutoMode();
-        void ApplyQuietMode();
+        bool ApplyQuietMode();
 
         /// <summary>
         /// Reset EC (Embedded Controller) to factory defaults.
@@ -749,7 +749,7 @@ namespace OmenCore.Hardware
 
         public bool ApplyMaxCooling() => _proxy.SetMaxFan(true);
         public bool ApplyAutoMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Default);
-        public void ApplyQuietMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Cool);
+        public bool ApplyQuietMode() => _proxy.SetThermalPolicy(OghServiceProxy.ThermalPolicy.Cool);
         
         public bool ResetEcToDefaults()
         {
@@ -849,7 +849,7 @@ namespace OmenCore.Hardware
 
         public bool ApplyMaxCooling() => _controller.SetMaxFanSpeed(true);
         public bool ApplyAutoMode() => _controller.RestoreAutoControl();
-        public void ApplyQuietMode() => _controller.SetPerformanceMode("Cool");
+        public bool ApplyQuietMode() => _controller.SetPerformanceMode("Cool");
         
         public bool ResetEcToDefaults()
         {
@@ -1053,7 +1053,7 @@ namespace OmenCore.Hardware
             _logging?.Info("Applying Auto mode via EC (restoring BIOS control)...");
             return RestoreAutoControl();
         }
-        public void ApplyQuietMode() => SetFanSpeed(30);
+        public bool ApplyQuietMode() => SetFanSpeed(30);
         
         public bool ResetEcToDefaults()
         {
@@ -1213,7 +1213,11 @@ namespace OmenCore.Hardware
             _logging?.Warn("Fan control not available: Cannot apply auto mode");
             return false;
         }
-        public void ApplyQuietMode() => _logging?.Warn("Fan control not available: Cannot apply quiet mode");
+        public bool ApplyQuietMode()
+        {
+            _logging?.Warn("Fan control not available: Cannot apply quiet mode");
+            return false;
+        }
         
         public bool ResetEcToDefaults()
         {

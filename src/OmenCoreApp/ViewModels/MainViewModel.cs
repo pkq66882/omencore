@@ -1990,7 +1990,18 @@ namespace OmenCore.ViewModels
                 {
                     if (!startupFanRestoreEnabled)
                     {
-                        _logging.Warn("Startup fan restore is disabled - skipping automatic fan preset reapply");
+                        // A firmware Max latch survives a crash/force-kill/upgrade even though
+                        // this process never set it. Leaving it would pin the fans at maximum
+                        // until the user happens to switch a fan mode; hand it back here.
+                        if (_wmiBios?.GetFanMax() == true)
+                        {
+                            _logging.Warn("Startup: firmware Max latch is still set from a previous session; handing fans back to BIOS auto");
+                            _fanService.RestoreAutoControl();
+                        }
+                        else
+                        {
+                            _logging.Warn("Startup fan restore is disabled - skipping automatic fan preset reapply");
+                        }
                     }
                     else
                     {
@@ -4320,7 +4331,7 @@ namespace OmenCore.ViewModels
                         }
                         else
                         {
-                            _notificationService.ShowError(Strings.Main_FanModeTitle, Strings.FanMode_AutoHandoffFailed);
+                            _notificationService.ShowError(Strings.Main_FanModeTitle, Strings.FanMode_HandoffFailed);
                         }
                     }
                     else

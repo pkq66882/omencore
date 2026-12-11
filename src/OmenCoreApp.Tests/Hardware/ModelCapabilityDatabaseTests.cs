@@ -1052,9 +1052,9 @@ namespace OmenCoreApp.Tests.Hardware
             caps.SupportsFanCurves.Should().BeFalse("the model database reports no firmware-held custom curve");
             caps.SupportsIndependentFanCurves.Should().BeFalse();
             caps.AllowV1AutoModeFloorClear.Should().BeTrue(
-                "8F1C 5.0.3 logs show Max -> Auto/Quiet staying at ~6000 RPM because the conservative handoff skipped SetFanLevel(0,0) and the manual level stayed latched");
-            caps.AllowDecoupledWmiThermalPolicyFallback.Should().BeTrue(
-                "the same logs show every performance-mode apply as 'nothing was applied (Direct EC writes disabled)'; the WMI thermal-policy fallback is the only remaining lever, as on 8E35/8CC0");
+                "8F1C 5.0.3 logs show Max -> Auto/Quiet staying at ~6000 RPM because the conservative handoff skipped SetFanLevel(0,0)");
+            caps.AllowDecoupledWmiThermalPolicyFallback.Should().BeFalse(
+                "enabling the WMI thermal-policy fallback was unverified (5.0.5 still shows the performance-mode no-op); keep the pre-R49 behaviour");
             caps.UserVerified.Should().BeFalse("no field report has confirmed the promoted capability set yet");
             caps.Notes.Should().Contain("8F1C");
         }

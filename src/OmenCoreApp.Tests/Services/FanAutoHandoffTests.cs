@@ -123,7 +123,7 @@ namespace OmenCoreApp.Tests.Services
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry { Name = "CPU Fan", SpeedRpm = 2200, DutyCyclePercent = 35 } };
             public bool ApplyMaxCooling() => true;
             public bool ApplyAutoMode() => AutoResult;
-            public void ApplyQuietMode() { }
+            public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => ResetResult;
             public bool VerifyMaxApplied(out string details) { details = "test"; return true; }
             public bool ApplyThrottlingMitigation() => true;

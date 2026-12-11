@@ -9403,8 +9403,8 @@
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Безопасный режим завершён — окно запуска истекло</value>
   </data>
-  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
-    <value>Запрошено автоматическое управление вентиляторами, но прошивка не подтвердила переключение. Предыдущий режим сохранён; проверьте журнал вентиляторов или повторите попытку.</value>
+  <data name="FanMode_HandoffFailed" xml:space="preserve">
+    <value>Прошивка не подтвердила запрошенный режим вентиляторов. Предыдущий режим сохранён; проверьте журнал вентиляторов или повторите попытку.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Режим вентиляторов</value>

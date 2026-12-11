@@ -9403,8 +9403,8 @@
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 安全模式已到期——启动保护窗口结束</value>
   </data>
-  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
-    <value>已请求切换到自动风扇控制，但固件未确认切换。界面已保留原来的风扇模式；请查看风扇日志或重试。</value>
+  <data name="FanMode_HandoffFailed" xml:space="preserve">
+    <value>已请求切换风扇模式，但固件未确认切换。界面已保留原来的风扇模式；请查看风扇日志或重试。</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>风扇模式</value>

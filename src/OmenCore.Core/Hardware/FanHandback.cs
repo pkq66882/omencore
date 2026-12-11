@@ -54,17 +54,22 @@ namespace OmenCore.Hardware
                     logging?.Warn("Fan hand-back: the firmware refused both the Max clear and the Default mode write.");
                 }
 
-                // The WMI writes arm EC manual fan control (0x62=0x06); only the EC toggle
-                // returns ownership. The live app does this too, but an uninstall/upgrade kills
-                // it first, so the hand-back has to do it here or the fans stay pinned.
-                var ec = EcAccessFactory.GetEcAccess();
-                var ecReleased = EcBiosControlRelease.TryRelease(ec, logging, "uninstall hand-back");
-                if (!ecReleased)
+                // A single clear can be accepted while the firmware latch stays set (8F1C
+                // 5.0.3 log). Read the flag back and give it one more Default+clear attempt;
+                // an unreadable flag is not treated as a failure.
+                var flagAfter = wmi.GetFanMax();
+                if (flagAfter == true)
                 {
-                    logging?.Warn("Fan hand-back: EC BIOS-control toggle not released; fans may stay at the last manual level until the EC timer expires.");
+                    logging?.Warn("Fan hand-back: Max flag still set after the first clear; retrying with Default + clear.");
+                    wmi.SetFanMode(HpWmiBios.FanMode.Default);
+                    System.Threading.Thread.Sleep(100);
+                    wmi.SetFanMax(false);
+                    System.Threading.Thread.Sleep(150);
+                    flagAfter = wmi.GetFanMax();
                 }
 
-                return restored || ecReleased;
+                logging?.Info($"Fan hand-back: firmware Max flag after hand-back = {(flagAfter.HasValue ? (flagAfter.Value ? "set" : "clear") : "n/a")}");
+                return restored && flagAfter != true;
             }
             catch (Exception ex)
             {

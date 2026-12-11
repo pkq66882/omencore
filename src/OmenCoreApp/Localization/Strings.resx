@@ -9407,8 +9407,8 @@
   <data name="Main_EventSafeModeExpired" xml:space="preserve">
     <value>🛡 Safe Mode expired — startup window complete</value>
   </data>
-  <data name="FanMode_AutoHandoffFailed" xml:space="preserve">
-    <value>Automatic fan control was requested, but the firmware did not confirm the handoff. The previous fan mode was kept; check the fan log or try again.</value>
+  <data name="FanMode_HandoffFailed" xml:space="preserve">
+    <value>The requested fan mode was not confirmed by the firmware. The previous fan mode was kept; check the fan log or try again.</value>
   </data>
   <data name="Main_FanModeTitle" xml:space="preserve">
     <value>Fan Mode</value>

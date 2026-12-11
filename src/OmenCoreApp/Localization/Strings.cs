@@ -3512,7 +3512,7 @@ namespace OmenCore.Localization
     public static string Main_FanModeApplyFailedVictusFormat => Get(nameof(Main_FanModeApplyFailedVictusFormat));
     public static string Main_FanModePresetNotFoundFormat => Get(nameof(Main_FanModePresetNotFoundFormat));
     public static string Main_FanModeTitle => Get(nameof(Main_FanModeTitle));
-    public static string FanMode_AutoHandoffFailed => Get(nameof(FanMode_AutoHandoffFailed));
+    public static string FanMode_HandoffFailed => Get(nameof(FanMode_HandoffFailed));
     public static string Main_GpuPowerSetFormat => Get(nameof(Main_GpuPowerSetFormat));
     public static string Main_GpuPowerTitle => Get(nameof(Main_GpuPowerTitle));
     public static string Main_HotkeyOsdAutoBios => Get(nameof(Main_HotkeyOsdAutoBios));

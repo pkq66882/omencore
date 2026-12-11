@@ -7,126 +7,120 @@ using Xunit;
 namespace OmenCoreApp.Tests.Hardware
 {
     /// <summary>
-    /// Simulation of the 8F1C (OMEN 16-am2xxx, BIOS F.06) firmware/EC, driving the REAL
+    /// Simulation of the 8F1C (OMEN 16-am2xxx, BIOS F.06) firmware, driving the REAL
     /// WmiFanController through the Max -> Auto/Quiet handoff.
     ///
-    /// Register semantics come from omen-fan and OmenMon:
-    ///  - EC[0x62] "BIOS control": 0x06 = manual, 0x00 = BIOS auto.
-    ///  - EC[0x63] timer: the EC reverts to BIOS control when it expires (up to 120 s).
-    ///  - WMI SetFanMax/SetFanLevel arm 0x62=0x06; SetFanMode does not clear it.
-    ///  - SetFanLevel(0,0) is a level, not the toggle; on this firmware it can be ignored
-    ///    while manual mode is latched.
-    ///  - The hand-back is EC[0x62]=0x00 (then levels 0x34/0x35=0), which is what
-    ///    EcBiosControlRelease writes.
+    /// Modelled from the 5.0.3 field log and the real EC dumps:
+    ///  - the firmware Max flag (WMI 0x26) can survive even after SetFanMax(false) returns
+    ///    success; a second clear with a Default write (and, if needed, a Performance round
+    ///    trip) is what finally clears it;
+    ///  - while that flag is set, mode and level writes are overridden, which is why the fans
+    ///    stayed at maximum and the UI still said Auto;
+    ///  - EC[0x62] reads 0x07 on this board in auto, so no legacy EC hand-off is modelled.
     /// </summary>
     public class FanHandoffSimulationTests
     {
         private const byte BiosAutoLevel = 20;
         private const byte ClampedMaxLevel = 40;
 
-        private static WmiFanController CreateController(SimulatedOmen16Am2 ec, bool floorClearEnabled, bool withEcAccess = true)
+        private static WmiFanController CreateController(SimulatedOmen16Am2 ec)
         {
             return new WmiFanController(
                 null,
                 null,
                 injectedWmiBios: ec,
-                ecAccess: withEcAccess ? ec.Access : null,
                 strictFanModeReadback: false,
-                allowV1AutoModeFloorClear: floorClearEnabled);
+                allowV1AutoModeFloorClear: true);
         }
 
         [Fact]
-        public void WmiOnlyWithoutEcAccess_StillReproducesTheStuckLevel()
+        public void StickyMaxLatch_IsClearedByEscalation()
         {
-            // This is the pre-fix architecture: WMI commands only. The EC never gets 0x62=0,
-            // so the manual level stays latched even though every command "succeeded".
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false };
-            using var controller = CreateController(ec, floorClearEnabled: false, withEcAccess: false);
+            var ec = new SimulatedOmen16Am2 { StickyFirstClear = true };
+            using var controller = CreateController(ec);
 
             controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
             ec.CurrentLevel.Should().Be(ClampedMaxLevel);
-
-            var autoApplied = controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto });
-
-            autoApplied.Should().BeTrue("the old conservative path trusted the WMI return value");
-            ec.CurrentLevel.Should().Be(ClampedMaxLevel, "0x62 stayed 0x06, so the manual level remained");
-            ec.BiosControl.Should().Be(0x06);
-            ec.LevelCalls.Should().NotContain(((byte)0, (byte)0));
-        }
-
-        [Fact]
-        public void EcBiosControlRelease_ReturnsToBiosAutoLevel()
-        {
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false };
-            using var controller = CreateController(ec, floorClearEnabled: true);
-
-            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
-            ec.CurrentLevel.Should().Be(ClampedMaxLevel);
-            ec.BiosControl.Should().Be(0x06);
+            ec.GetFanMax().Should().BeTrue();
 
             var autoApplied = controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto });
 
             autoApplied.Should().BeTrue();
-            ec.BiosControl.Should().Be(0x00, "0x62 is the BIOS-control toggle that WMI never clears");
+            ec.GetFanMax().Should().BeFalse("the escalation must clear a latch that ignored the first clear");
+            ec.MaxDisableCalls.Should().BeGreaterThan(1);
             ec.CurrentLevel.Should().Be(BiosAutoLevel);
-            ec.LastFan1LevelWrite.Should().Be(0, "omen-fan clears the level registers after re-enabling BIOS control");
-            ec.LastFan2LevelWrite.Should().Be(0);
             ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Default);
         }
 
         [Fact]
-        public void MaxToQuiet_ReleasesEcManualControlBeforeCoolMode()
+        public void UnclearableMaxLatch_ReportsFailureAndKeepsMax()
         {
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false };
-            using var controller = CreateController(ec, floorClearEnabled: true);
-
-            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
-            controller.ApplyPreset(new FanPreset { Name = "Quiet", Mode = FanMode.Quiet }).Should().BeTrue();
-
-            ec.BiosControl.Should().Be(0x00);
-            ec.CurrentLevel.Should().Be(BiosAutoLevel);
-            ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Cool);
-        }
-
-        [Fact]
-        public void SetPerformanceModeAfterMax_ReleasesEcManualControl()
-        {
-            // This is the ApplyQuietMode()/tray path, which calls SetPerformanceMode directly
-            // instead of going through ApplyPreset.
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false };
-            using var controller = CreateController(ec, floorClearEnabled: true);
-
-            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
-            ec.BiosControl.Should().Be(0x06);
-
-            controller.SetPerformanceMode("Cool").Should().BeTrue();
-
-            ec.BiosControl.Should().Be(0x00);
-            ec.CurrentLevel.Should().Be(BiosAutoLevel);
-            ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Cool);
-        }
-
-        [Fact]
-        public void FloorClearRejectedWithoutEcAccess_ReportsFailure()
-        {
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false, FloorClearWorks = false };
-            using var controller = CreateController(ec, floorClearEnabled: true, withEcAccess: false);
+            var ec = new SimulatedOmen16Am2 { NeverClears = true };
+            using var controller = CreateController(ec);
 
             controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
 
             var autoApplied = controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto });
 
-            autoApplied.Should().BeFalse("an unconfirmed handoff must not be reported as a successful Auto");
+            autoApplied.Should().BeFalse("an uncorrected latch would make Auto a label change only");
+            ec.GetFanMax().Should().BeTrue();
             ec.CurrentLevel.Should().Be(ClampedMaxLevel);
         }
 
         [Fact]
-        public void MaxVerificationFallback_MatchesTheRealBoardThenEcReleaseClears()
+        public void StaleLatchFromPreviousProcess_IsClearedOnAuto()
+        {
+            // Max set by process A, then a fresh process B (crash/force-kill/upgrade): the
+            // controller's in-memory _isMaxModeActive is false but the firmware latch is not.
+            var ec = new SimulatedOmen16Am2 { StickyFirstClear = true };
+            using (var first = CreateController(ec))
+            {
+                first.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
+            }
+
+            using var second = CreateController(ec);
+            second.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto }).Should().BeTrue();
+
+            ec.GetFanMax().Should().BeFalse();
+            ec.CurrentLevel.Should().Be(BiosAutoLevel);
+        }
+
+        [Fact]
+        public void MaxToQuiet_ClearsLatchBeforeCoolMode()
+        {
+            var ec = new SimulatedOmen16Am2 { StickyFirstClear = true };
+            using var controller = CreateController(ec);
+
+            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
+            controller.ApplyPreset(new FanPreset { Name = "Quiet", Mode = FanMode.Quiet }).Should().BeTrue();
+
+            ec.GetFanMax().Should().BeFalse();
+            ec.CurrentLevel.Should().Be(BiosAutoLevel);
+            ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Cool);
+        }
+
+        [Fact]
+        public void SetPerformanceModeAfterMax_ClearsLatch()
+        {
+            // Tray / ApplyQuietMode path: SetPerformanceMode directly, no ApplyPreset.
+            var ec = new SimulatedOmen16Am2 { StickyFirstClear = true };
+            using var controller = CreateController(ec);
+
+            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
+            controller.SetPerformanceMode("Cool").Should().BeTrue();
+
+            ec.GetFanMax().Should().BeFalse();
+            ec.CurrentLevel.Should().Be(BiosAutoLevel);
+            ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Cool);
+        }
+
+        [Fact]
+        public void MaxVerificationFallback_MatchesTheRealBoardThenAutoRecovers()
         {
             // Real 8F1C: SetFanMax(true) is accepted but ineffective -> 5 x 1 s verification,
-            // then the level ceiling fallback. Auto must still recover through 0x62.
+            // then the level ceiling fallback.
             var ec = new SimulatedOmen16Am2 { MaxIneffective = true };
-            using var controller = CreateController(ec, floorClearEnabled: true);
+            using var controller = CreateController(ec);
 
             controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
 
@@ -136,14 +130,14 @@ namespace OmenCoreApp.Tests.Hardware
 
             controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto }).Should().BeTrue();
             ec.CurrentLevel.Should().Be(BiosAutoLevel);
-            ec.BiosControl.Should().Be(0x00);
+            ec.GetFanMax().Should().BeFalse();
         }
 
         [Fact]
         public void RapidSwitching_EndsOnTheLastSelection()
         {
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false };
-            using var controller = CreateController(ec, floorClearEnabled: true);
+            var ec = new SimulatedOmen16Am2();
+            using var controller = CreateController(ec);
 
             controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
             controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto }).Should().BeTrue();
@@ -153,55 +147,35 @@ namespace OmenCoreApp.Tests.Hardware
 
             ec.CurrentLevel.Should().Be(BiosAutoLevel);
             ec.CurrentMode.Should().Be(HpWmiBios.FanMode.Default);
-        }
-
-        [Fact]
-        public void UnexpectedEcLayout_IsNeverWrittenBlindly()
-        {
-            var ec = new SimulatedOmen16Am2 { MaxIneffective = false, BiosControlInitial = 0x33 };
-            using var controller = CreateController(ec, floorClearEnabled: true);
-
-            controller.ApplyPreset(new FanPreset { Name = "Max" }).Should().BeTrue();
-            controller.ApplyPreset(new FanPreset { Name = "Auto", Mode = FanMode.Auto });
-
-            ec.BiosControlWrites.Should().Be(0, "0x62=0x33 is not the known layout; a blind write can panic the EC");
+            ec.GetFanMax().Should().BeFalse();
         }
 
         /// <summary>
-        /// 8F1C firmware/EC model. Every WMI/EC call is recorded; the level is either a latched
-        /// manual value or the BIOS auto level (20).
+        /// 8F1C firmware model. The Max flag is authoritative and can stick across
+        /// SetFanMax(false); while set, mode/level writes do not change the level.
         /// </summary>
         private sealed class SimulatedOmen16Am2 : IHpWmiBios
         {
             private byte? _manualLevel;
-            private byte? _biosControl;
-            private HpWmiBios.FanMode _mode = HpWmiBios.FanMode.Default;
-
-            public SimulatedOmen16Am2()
-            {
-                Access = new SimulatedEcAccess(this);
-            }
+            private bool _maxFlag;
+            private int _clearAttempts;
 
             /// <summary>Real 8F1C: SetFanMax(true) returns success but the fans do not move.</summary>
             public bool MaxIneffective { get; set; } = true;
 
-            /// <summary>Real 8F1C: SetFanLevel(0,0) clears the manual latch. 8BD4-like boards set false.</summary>
-            public bool FloorClearWorks { get; set; } = true;
+            /// <summary>The first SetFanMax(false) is accepted but leaves the flag set.</summary>
+            public bool StickyFirstClear { get; set; }
 
-            public byte BiosControlInitial { get; set; } = 0x00;
-            public byte BiosControl => _biosControl ?? BiosControlInitial;
-            public int BiosControlWrites { get; private set; }
-            public byte LastFan1LevelWrite { get; private set; } = 0xFF;
-            public byte LastFan2LevelWrite { get; private set; } = 0xFF;
+            /// <summary>No clear sequence ever succeeds (a genuinely stuck firmware latch).</summary>
+            public bool NeverClears { get; set; }
 
-            public IEcAccess Access { get; }
             public List<(byte fan1, byte fan2)> LevelCalls { get; } = new();
             public List<HpWmiBios.FanMode> ModeCalls { get; } = new();
             public int MaxEnableCalls { get; private set; }
             public int MaxDisableCalls { get; private set; }
 
-            public byte CurrentLevel => BiosControl == 0x00 && !_manualLevel.HasValue ? BiosAutoLevel : (_manualLevel ?? BiosAutoLevel);
-            public HpWmiBios.FanMode CurrentMode => _mode;
+            public byte CurrentLevel => _manualLevel ?? BiosAutoLevel;
+            public HpWmiBios.FanMode CurrentMode { get; private set; } = HpWmiBios.FanMode.Default;
 
             public bool IsAvailable => true;
             public string Status => "simulated 8F1C";
@@ -213,12 +187,14 @@ namespace OmenCoreApp.Tests.Hardware
 
             public (byte fan1, byte fan2)? GetFanLevel() => (CurrentLevel, CurrentLevel);
 
+            public bool? GetFanMax() => _maxFlag;
+
             public bool SetFanMax(bool enabled)
             {
                 if (enabled)
                 {
                     MaxEnableCalls++;
-                    ArmManualControl();
+                    _maxFlag = true;
                     if (!MaxIneffective)
                     {
                         _manualLevel = ClampedMaxLevel;
@@ -227,7 +203,16 @@ namespace OmenCoreApp.Tests.Hardware
                 else
                 {
                     MaxDisableCalls++;
-                    // Clearing the Max latch does NOT clear 0x62 or the manual level.
+                    _clearAttempts++;
+
+                    if (NeverClears || (StickyFirstClear && _clearAttempts == 1))
+                    {
+                        // Accepted, but the latch remains.
+                        return true;
+                    }
+
+                    _maxFlag = false;
+                    // The firmware keeps the manual level until the mode/level hand-off.
                 }
 
                 return true;
@@ -237,28 +222,17 @@ namespace OmenCoreApp.Tests.Hardware
             {
                 LevelCalls.Add((fan1, fan2));
 
-                if (fan1 == 0 && fan2 == 0)
+                // While the Max latch is set the firmware ignores lower level writes; a
+                // higher write (the Max ceiling fallback) still applies, which is what the
+                // 5.0.3 log shows (100 -> level 40 verified, 20 -> ignored while latched).
+                if (_maxFlag && fan1 <= BiosAutoLevel && (_manualLevel ?? ClampedMaxLevel) > fan1)
                 {
-                    // A level write, not the control toggle. On this firmware it is ignored
-                    // while manual mode is latched.
-                    if (!FloorClearWorks)
-                    {
-                        return false;
-                    }
-
-                    if (BiosControl == 0x00)
-                    {
-                        _manualLevel = null;
-                    }
-
                     return true;
                 }
 
-                ArmManualControl();
-
-                // The hint is accepted but ignored while a higher manual level is latched.
-                if (_manualLevel.HasValue && fan1 < _manualLevel.Value && fan1 <= BiosAutoLevel)
+                if (fan1 == 0 && fan2 == 0)
                 {
+                    _manualLevel = null;
                     return true;
                 }
 
@@ -269,8 +243,8 @@ namespace OmenCoreApp.Tests.Hardware
             public bool SetFanMode(HpWmiBios.FanMode mode)
             {
                 ModeCalls.Add(mode);
-                _mode = mode;
-                // SetFanMode changes the thermal policy; it does not clear 0x62.
+                CurrentMode = mode;
+                // SetFanMode changes the thermal policy; it does not clear the Max flag.
                 return true;
             }
 
@@ -280,55 +254,6 @@ namespace OmenCoreApp.Tests.Hardware
             public (bool customTgp, bool ppab, int dState)? GetGpuPower() => null;
             public bool SetGpuPower(HpWmiBios.GpuPowerLevel level) => true;
             public HpWmiBios.GpuMode? GetGpuMode() => null;
-            public void Dispose() { }
-
-            private void ArmManualControl()
-            {
-                if (BiosControl == 0x00)
-                {
-                    _biosControl = 0x06;
-                }
-            }
-
-            internal byte ReadEc(ushort address) => address switch
-            {
-                0x62 => BiosControl,
-                0x63 => 0x78,
-                _ => 0x00
-            };
-
-            internal void WriteEc(ushort address, byte value)
-            {
-                switch (address)
-                {
-                    case 0x62:
-                        BiosControlWrites++;
-                        _biosControl = value;
-                        if (value == 0x00)
-                        {
-                            _manualLevel = null;
-                        }
-                        break;
-                    case 0x34:
-                        LastFan1LevelWrite = value;
-                        break;
-                    case 0x35:
-                        LastFan2LevelWrite = value;
-                        break;
-                }
-            }
-        }
-
-        private sealed class SimulatedEcAccess : IEcAccess
-        {
-            private readonly SimulatedOmen16Am2 _ec;
-
-            public SimulatedEcAccess(SimulatedOmen16Am2 ec) => _ec = ec;
-
-            public bool IsAvailable => true;
-            public bool Initialize(string devicePath) => true;
-            public byte ReadByte(ushort address) => _ec.ReadEc(address);
-            public void WriteByte(ushort address, byte value) => _ec.WriteEc(address, value);
             public void Dispose() { }
         }
     }

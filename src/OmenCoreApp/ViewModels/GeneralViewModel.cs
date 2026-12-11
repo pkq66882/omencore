@@ -511,7 +511,7 @@ namespace OmenCore.ViewModels
                     // previously applied mode, so the badge/chip below revert instead of
                     // claiming Auto while the fans are still under manual control.
                     _logging.Error("Balanced profile: BIOS auto fan handoff was not confirmed; the UI keeps the previous fan mode. Check the fan log for the floor-clear/readback result.");
-                    AutoHandoffFailed?.Invoke(Strings.Main_FanModeTitle, Strings.FanMode_AutoHandoffFailed);
+                    AutoHandoffFailed?.Invoke(Strings.Main_FanModeTitle, Strings.FanMode_HandoffFailed);
                 }
                 
                 // v2.8.6: Sync OMEN tab performance mode display; v3.8.1: also persist (GitHub #145)
@@ -552,9 +552,13 @@ namespace OmenCore.ViewModels
                 {
                     _fanControlViewModel?.SelectPresetByNameNoApplyAndSave("Quiet");
                 }
-                else
+                else if (!_fanService.ApplyQuietMode())
                 {
-                    _fanService.ApplyQuietMode();
+                    // The controller could not confirm the quiet hand-off (e.g. an uncleared
+                    // firmware Max latch). Keep the previous mode visible instead of claiming
+                    // Quiet and raise the same user-visible error as Auto.
+                    _logging.Error("Quiet profile: quiet fan handoff was not confirmed; the UI keeps the previous fan mode.");
+                    AutoHandoffFailed?.Invoke(Strings.Main_FanModeTitle, Strings.FanMode_HandoffFailed);
                 }
                 
                 // v2.8.6: Sync OMEN tab performance mode display; v3.8.1: also persist (GitHub #145)

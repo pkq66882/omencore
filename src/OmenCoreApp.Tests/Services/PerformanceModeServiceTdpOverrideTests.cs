@@ -34,7 +34,7 @@ namespace OmenCoreApp.Tests.Services
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry() };
             public bool ApplyMaxCooling() {  return true; }
             public bool ApplyAutoMode() => true;
-            public void ApplyQuietMode() { }
+            public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => false;
             public bool ApplyThrottlingMitigation() => false;
             public bool VerifyMaxApplied(out string details) { details = ""; return false; }
@@ -63,7 +63,7 @@ namespace OmenCoreApp.Tests.Services
             public IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry() };
             public bool ApplyMaxCooling() {  return true; }
             public bool ApplyAutoMode() => true;
-            public void ApplyQuietMode() { }
+            public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => false;
             public bool ApplyThrottlingMitigation() => false;
             public bool VerifyMaxApplied(out string details) { details = ""; return false; }
@@ -352,30 +352,6 @@ namespace OmenCoreApp.Tests.Services
 
             fan.SetPerformanceModeCallCount.Should().Be(1,
                 "8D2F keeps performance-profile control through the OEM WMI policy when direct EC/MSR limits are unavailable");
-            fan.LastPerformanceModeName.Should().Be("Performance");
-        }
-
-        [Fact]
-        public void Constructor_With8F1CModelCapabilities_EnablesWmiThermalPolicyFallback()
-        {
-            var fan = new RecordingWmiFanController();
-            var caps = ModelCapabilityDatabase.GetCapabilities("8F1C");
-            var service = BuildService(fan, caps);
-
-            service.AllowDecoupledWmiThermalPolicyFallback.Should().BeTrue(
-                "8F1C logs show every performance-mode apply as 'nothing was applied (Direct EC writes disabled)'");
-            service.ControlCapabilityDescription.Should().Contain("WMI Performance Policy Fallback");
-
-            service.LinkFanToPerformanceMode = false;
-            service.Apply(new PerformanceMode
-            {
-                Name = "Performance",
-                CpuPowerLimitWatts = 0,
-                GpuPowerLimitWatts = 0
-            });
-
-            fan.SetPerformanceModeCallCount.Should().Be(1,
-                "the WMI thermal policy is the only performance-mode lever left on 8F1C");
             fan.LastPerformanceModeName.Should().Be("Performance");
         }
 

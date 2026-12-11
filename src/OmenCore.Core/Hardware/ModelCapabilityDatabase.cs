@@ -1069,10 +1069,9 @@ namespace OmenCore.Hardware
                 SupportsUndervolt = false,
                 SupportsTccOffset = false,
                 SupportsPowerLimits = false,
-                AllowDecoupledWmiThermalPolicyFallback = true,
                 AllowV1AutoModeFloorClear = true,
                 UserVerified = false,
-                Notes = "Field logs 2026-12-03/04 (board 8F1C, 5.0.3, BIOS F.06, HyperX OMEN Gaming Laptop 16-am2xxx): WMI V1 fan control, MaxFanLevel 55, 2 fans, RPM readback null (level estimate only), 4-zone ColorTable keyboard, GPU Power Boost available via EC. Max works, but Max -> Auto/Quiet left the fans at ~6000 RPM because the listed-board family fallback kept the conservative handoff and skipped the V1 zero-floor clear (SetFanLevel(0,0)); the manual level written by Max stayed latched. Same handoff requirement as 8BCD/8D2F/8E41, so floor clear is enabled. The same logs show every performance-mode apply ending in 'nothing was applied (Direct EC writes disabled)', so the decoupled WMI thermal-policy fallback is enabled as on the same-generation 8E35/8CC0 (it is the only remaining power-mode lever when EC/MSR limits are unavailable). Direct EC fan writes, curves, undervolt and per-key RGB remain disabled pending a field report; zero-duty behaviour after SetFanLevel(0,0) has not been observed on this board.",
+                Notes = "Field logs 2026-12-03/04 (board 8F1C, 5.0.3, BIOS F.06, HyperX OMEN Gaming Laptop 16-am2xxx): WMI V1 fan control, MaxFanLevel 55, 2 fans, RPM readback null (level estimate only), 4-zone ColorTable keyboard, GPU Power Boost available via EC. Max works; Max -> Auto/Quiet left the fans at ~6000 RPM in the field log. The conservative handoff skipped SetFanLevel(0,0) (the same failure documented for 8BCD/8D2F/8E41), so the V1 floor clear is enabled. A later analysis (2026-12-12) found this board's EC[0x62] reads 0x07 in auto, so 0x62 is not the legacy BIOS-control toggle here; no EC register writes are made. Performance modes still report 'nothing was applied (Direct EC writes disabled)' and the decoupled WMI thermal-policy fallback stays off (unverified). Direct EC fan writes, curves, undervolt and per-key RGB remain disabled pending a field report.",
             });
 
             // OMEN 16-ae0xxx (2025 Intel HX) - board 8CC0. GitHub Issue #204: OMEN Gaming Laptop

@@ -1910,18 +1910,18 @@ namespace OmenCore.Services
             }
         }
 
-        private void ApplyQuietModeSerialized()
+        private bool ApplyQuietModeSerialized()
         {
             if (DesktopFanWritesBlocked)
             {
                 RecordFanCommand("ApplyQuietMode", "Quiet", false, DesktopFanWriteBlockedMessage);
                 _logging.Warn(DesktopFanWriteBlockedMessage);
-                return;
+                return false;
             }
 
             lock (_fanWriteLock)
             {
-                _ecOperationCoordinator.Execute("FanService", "ApplyQuietMode", () => _fanController.ApplyQuietMode());
+                return _ecOperationCoordinator.Execute("FanService", "ApplyQuietMode", () => _fanController.ApplyQuietMode());
             }
         }
 
@@ -3346,22 +3346,31 @@ namespace OmenCore.Services
         /// <summary>
         /// Apply quiet fan mode (low speeds).
         /// </summary>
-        public void ApplyQuietMode()
+        public bool ApplyQuietMode()
         {
             if (!FanWritesAvailable)
             {
                 _logging.Warn("Quiet mode skipped; fan control unavailable");
                 RecordFanCommand("ApplyQuietMode", "Quiet", false, $"Fan control unavailable: {_fanController.Status}");
-                return;
+                return false;
             }
-            
+
             DisableCurve();
-            ApplyQuietModeSerialized();
+            if (!ApplyQuietModeSerialized())
+            {
+                // Do not claim Quiet when the controller could not confirm the mode/latch
+                // hand-off; the previous mode is what the hardware still has.
+                RecordFanCommand("ApplyQuietMode", "Quiet", false, "Controller did not confirm the quiet fan mode");
+                _logging.Error("Quiet fan mode was not confirmed by the controller; keeping the previous fan mode");
+                return false;
+            }
+
             _currentFanMode = "Quiet";
             _activePreset = new FanPreset { Name = "Quiet", Mode = FanMode.Quiet, IsBuiltIn = true };
             RecordFanCommand("ApplyQuietMode", "Quiet", true, "Quiet fan mode applied");
             _logging.Info("Quiet fan mode applied");
             PublishPresetApplied(_currentFanMode);
+            return true;
         }
 
         private string _currentFanMode = "Auto";
