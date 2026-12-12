@@ -3578,7 +3578,7 @@
     <value>Порог заряда батареи (%)</value>
   </data>
   <data name="SettingsView_FanHysteresis" xml:space="preserve">
-    <value>Гистерезис вентиляторов</value>
+    <value>Гистерезис вентиляторов и тепловая защита</value>
   </data>
   <data name="SettingsView_PreventFanSpeedOscillationWithDeadZoneAndD" xml:space="preserve">
     <value>Предотвращает колебания оборотов с помощью мёртвой зоны и задержек</value>

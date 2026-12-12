@@ -3585,7 +3585,7 @@
     <value>Battery Charge Threshold Percent</value>
   </data>
   <data name="SettingsView_FanHysteresis" xml:space="preserve">
-    <value>Fan Hysteresis</value>
+    <value>Fan Hysteresis and Thermal Protection</value>
   </data>
   <data name="SettingsView_PreventFanSpeedOscillationWithDeadZoneAndD" xml:space="preserve">
     <value>Prevent fan speed oscillation with dead-zone and delays</value>

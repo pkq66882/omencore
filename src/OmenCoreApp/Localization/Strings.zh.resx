@@ -3578,7 +3578,7 @@
     <value>电池充电上限（%）</value>
   </data>
   <data name="SettingsView_FanHysteresis" xml:space="preserve">
-    <value>风扇滞回</value>
+    <value>风扇滞回与散热保护</value>
   </data>
   <data name="SettingsView_PreventFanSpeedOscillationWithDeadZoneAndD" xml:space="preserve">
     <value>用死区和延迟防止风扇转速振荡</value>

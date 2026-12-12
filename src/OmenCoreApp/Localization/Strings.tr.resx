@@ -3578,7 +3578,7 @@
     <value>Pil Şarj Eşiği Yüzdesi</value>
   </data>
   <data name="SettingsView_FanHysteresis" xml:space="preserve">
-    <value>Fan Histerezisi</value>
+    <value>Fan Histerezisi ve Termal Koruma</value>
   </data>
   <data name="SettingsView_PreventFanSpeedOscillationWithDeadZoneAndD" xml:space="preserve">
     <value>Ölü bölge ve gecikmelerle fan hızı salınımını önleyin</value>
