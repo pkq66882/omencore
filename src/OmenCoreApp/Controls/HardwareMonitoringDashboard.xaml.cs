@@ -553,17 +553,10 @@ namespace OmenCore.Controls
             if (RamUsagePercent != null) RamUsagePercent.Text = "--";
         }
 
-        private double CalculatePowerConsumption(MonitoringSample sample)
-        {
-            // Prefer measured telemetry when available, then estimate from utilization.
-            double cpuPower = sample.CpuPowerWatts > 0 ? sample.CpuPowerWatts : (sample.CpuLoadPercent / 100.0) * 45.0;
-            double gpuPower = sample.GpuPowerWatts > 0 ? sample.GpuPowerWatts : (sample.GpuLoadPercent / 100.0) * 100.0;
-            double basePower = 15.0; // Baseline system power
-            double ramTotal = sample.RamTotalGb > 0 ? sample.RamTotalGb : 1.0;
-            double ramPower = (sample.RamUsageGb / ramTotal) * 5.0; // RAM contribution
-            
-            return cpuPower + gpuPower + basePower + ramPower;
-        }
+        // GitHub #177: the tile used a load-based estimate with a 15 W baseline while the history chart used
+        // measured CPU + GPU power, so the two never agreed. Both use the measured value now.
+        private static double CalculatePowerConsumption(MonitoringSample sample) =>
+            HardwareMonitoringService.CalculateMeasuredPowerConsumption(sample);
 
         private static double ComputeAverageTemperature(MonitoringSample sample)
         {
@@ -836,6 +829,8 @@ namespace OmenCore.Controls
 
             var minValue = data.Min(p => p.Value);
             var maxValue = data.Max(p => p.Value);
+            var dataMin = minValue;
+            var dataMax = maxValue;
             var valueRange = maxValue - minValue;
             if (valueRange < 1) valueRange = 1;
 
@@ -945,7 +940,8 @@ namespace OmenCore.Controls
             var trend = data.Count > 10 ? data[data.Count - 1].Value - data[data.Count - 10].Value : 0;
             var trendLabel = Math.Abs(trend) < 0.1 ? Strings.Monitor_TrendFlat : trend > 0 ? Strings.Monitor_TrendUp : Strings.Monitor_TrendDown;
             
-            statsBlock.Text = string.Format(Strings.HardwareMonitoringDashboard_StatsFormat, minValue.ToString("F1"), maxValue.ToString("F1"), avgValue.ToString("F1"), data.Count, unit, trendLabel, trend.ToString("+0.0;-0.0;0.0"));
+            // Upstream #177: the range shows the recorded values (before the axis padding).
+            statsBlock.Text = string.Format(Strings.HardwareMonitoringDashboard_StatsFormat, dataMin.ToString("F1"), dataMax.ToString("F1"), avgValue.ToString("F1"), data.Count, unit, trendLabel, trend.ToString("+0.0;-0.0;0.0"));
             statsBlock.Foreground = ChartMutedTextBrush;
         }
 

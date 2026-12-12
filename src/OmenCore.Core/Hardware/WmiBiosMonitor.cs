@@ -957,7 +957,7 @@ namespace OmenCore.Hardware
                 // WMI BIOS returns integer-only temps; ACPI gives 0.1°C precision.
                 // ═══════════════════════════════════════════════════════════════
                 
-                if (_acpiThermalAvailable)
+                if (_acpiThermalAvailable && !_acpiZoneExcludedForSession)
                 {
                     try
                     {
@@ -1379,6 +1379,15 @@ namespace OmenCore.Hardware
                     if (shouldApplyFallback)
                     {
                         double previous = _cachedCpuTemp;
+                        if (string.Equals(_cpuTemperatureAuthoritySource, "ACPI Thermal Zone", StringComparison.Ordinal))
+                        {
+                            _acpiColdRejections = IsAcpiZoneFarTooCold(previous, fallbackCpuTemp) ? _acpiColdRejections + 1 : 0;
+                            if (_acpiColdRejections >= AcpiColdRejectionsBeforeExclusion && !_acpiZoneExcludedForSession)
+                            {
+                                _acpiZoneExcludedForSession = true;
+                                _logging?.Warn($"[WmiBiosMonitor] ACPI thermal zone read {previous:F1}°C against {fallbackCpuTemp:F1}°C from the CPU sensor {_acpiColdRejections} times running; it is not the CPU and stays out for this session");
+                            }
+                        }
                         _cachedCpuTemp = fallbackCpuTemp;
                         _lastCpuTempReading = fallbackCpuTemp;
 
@@ -1521,7 +1530,8 @@ namespace OmenCore.Hardware
             try
             {
                 using var searcher = new System.Management.ManagementObjectSearcher("SELECT Model FROM Win32_ComputerSystem");
-                foreach (var obj in searcher.Get())
+                using var wmiResults1 = searcher.Get();
+                foreach (var obj in wmiResults1)
                 {
                     using (obj)
                     {
@@ -1559,6 +1569,9 @@ namespace OmenCore.Hardware
                    model.Contains("8E35", StringComparison.OrdinalIgnoreCase) ||
                    // Discord report 2026-03-26: OMEN 17-ck1xxx random CPU temp drop to 40°C
                    // Same WMI sensor arbitration issue as ck2xxx/xd0xxx — prefer worker-backed temp.
+                   // Fork Prototype-v42alpha/omencore (2026-12, OMEN 17-ck0, board 88FE): the same arbitration
+                   // problem on the first generation of the series.
+                   model.Contains("17-ck0", StringComparison.OrdinalIgnoreCase) ||
                    model.Contains("17-ck1", StringComparison.OrdinalIgnoreCase) ||
                    model.Contains("17-ck2", StringComparison.OrdinalIgnoreCase) ||
                    // GitHub #274: OMEN 15-en1xxx (88D2, BIOS F.30) answers 39 on all four WMI temperature indices.
@@ -2228,7 +2241,8 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT TotalPhysicalMemory FROM Win32_ComputerSystem");
-                foreach (var obj in searcher.Get())
+                using var wmiResults2 = searcher.Get();
+                foreach (var obj in wmiResults2)
                 {
                     using (obj)
                     {
@@ -2253,7 +2267,8 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT FreePhysicalMemory FROM Win32_OperatingSystem");
-                foreach (var obj in searcher.Get())
+                using var wmiResults3 = searcher.Get();
+                foreach (var obj in wmiResults3)
                 {
                     using (obj)
                     {
@@ -2286,7 +2301,7 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT EstimatedChargeRemaining FROM Win32_Battery");
-                var results = searcher.Get();
+                using var results = searcher.Get();
                 bool foundBattery = false;
                 
                 foreach (var obj in results)
@@ -2354,8 +2369,10 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT BatteryStatus FROM Win32_Battery");
-                foreach (var obj in searcher.Get())
+                using var wmiResults4 = searcher.Get();
+                foreach (var obj in wmiResults4)
                 {
+                    using var wmiObject4 = obj;
                     // BatteryStatus: 1=Discharging, 2=AC Power, 3-9 various charging states
                     if (obj["BatteryStatus"] is ushort status)
                     {
@@ -2390,8 +2407,10 @@ namespace OmenCore.Hardware
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     @"root\Microsoft\Windows\Storage",
                     "SELECT Temperature FROM MSFT_StorageReliabilityCounter");
-                foreach (var obj in searcher.Get())
+                using var wmiResults5 = searcher.Get();
+                foreach (var obj in wmiResults5)
                 {
+                    using var wmiObject5 = obj;
                     if (obj["Temperature"] is uint temp && temp > 0 && temp < 100)
                     {
                         return temp;
@@ -2418,8 +2437,10 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT DischargeRate FROM Win32_Battery");
-                foreach (var obj in searcher.Get())
+                using var wmiResults6 = searcher.Get();
+                foreach (var obj in wmiResults6)
                 {
+                    using var wmiObject6 = obj;
                     if (obj["DischargeRate"] is uint rate && rate > 0 && rate < 500000)
                     {
                         // DischargeRate is in milliwatts
@@ -2473,6 +2494,17 @@ namespace OmenCore.Hardware
         /// tripped thermal protection. An unconfirmed zone now only supplies the CPU temperature when no
         /// other source supplied one this poll (the LibreHardwareMonitor fallback still runs after it).
         /// </summary>
+        // 5.0.5 (GitHub #286, 8C77; also #279 8BBE, #282 8E5F): TZ00 reads 27.9 C while the CPU sensor reads
+        // 55-79 C. Each time the backup read timed out, the zone took CPU authority back and froze the reading.
+        // A zone the CPU sensor shows to be this far below, this many times running, is left out for the session.
+        internal const double AcpiColdRejectionMarginC = 20.0;
+        internal const int AcpiColdRejectionsBeforeExclusion = 3;
+        private int _acpiColdRejections;
+        private bool _acpiZoneExcludedForSession;
+
+        internal static bool IsAcpiZoneFarTooCold(double acpiTempC, double cpuSensorTempC) =>
+            acpiTempC > 0 && cpuSensorTempC - acpiTempC >= AcpiColdRejectionMarginC;
+
         internal static bool AcpiZoneMayTakeCpuAuthority(bool zoneConfirmed, double otherCpuTempC) =>
             zoneConfirmed || otherCpuTempC <= 0;
 
@@ -2512,8 +2544,10 @@ namespace OmenCore.Hardware
                 "SELECT CurrentTemperature, InstanceName FROM MSAcpi_ThermalZoneTemperature");
 
             var zones = new List<AcpiZoneReading>();
-            foreach (System.Management.ManagementObject obj in searcher.Get())
+            using var wmiResults7 = searcher.Get();
+            foreach (System.Management.ManagementObject obj in wmiResults7)
             {
+                using var wmiObject7 = obj;
                 if (obj["CurrentTemperature"] is uint rawTemp && rawTemp > 0)
                 {
                     // Convert from tenths of Kelvin to Celsius
@@ -2791,8 +2825,10 @@ namespace OmenCore.Hardware
             {
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT CurrentClockSpeed FROM Win32_Processor");
-                foreach (var obj in searcher.Get())
+                using var wmiResults8 = searcher.Get();
+                foreach (var obj in wmiResults8)
                 {
+                    using var wmiObject8 = obj;
                     if (obj["CurrentClockSpeed"] is uint clockMhz && clockMhz > 0)
                     {
                         return clockMhz;
