@@ -2445,6 +2445,8 @@ namespace OmenCore.Localization
     public static string TrayIcon_FanModeLinkedSuffix => Get(nameof(TrayIcon_FanModeLinkedSuffix));
     public static string TrayIcon_FanModeRequestedFormat => Get(nameof(TrayIcon_FanModeRequestedFormat));
     public static string TrayIcon_FanNone => Get(nameof(TrayIcon_FanNone));
+    public static string TrayIcon_FanRpmSingleEstimated => Get(nameof(TrayIcon_FanRpmSingleEstimated));
+    public static string TrayIcon_FanRpmDualEstimated => Get(nameof(TrayIcon_FanRpmDualEstimated));
     public static string TrayIcon_FanPlaceholder => Get(nameof(TrayIcon_FanPlaceholder));
     public static string TrayIcon_FanRpmDual => Get(nameof(TrayIcon_FanRpmDual));
     public static string TrayIcon_FanRpmSingle => Get(nameof(TrayIcon_FanRpmSingle));
@@ -3498,6 +3500,8 @@ namespace OmenCore.Localization
     public static string Main_EventQuietSafetyMax => Get(nameof(Main_EventQuietSafetyMax));
     public static string Main_EventQuietSafetyMaxFailed => Get(nameof(Main_EventQuietSafetyMaxFailed));
     public static string Main_EventQuietSafetyRestored => Get(nameof(Main_EventQuietSafetyRestored));
+    public static string Main_EventQuietSafetyRestoreFailed => Get(nameof(Main_EventQuietSafetyRestoreFailed));
+    public static string Main_EventFanHandoffUnconfirmedFormat => Get(nameof(Main_EventFanHandoffUnconfirmedFormat));
     public static string Main_EventReportModelExportFailed => Get(nameof(Main_EventReportModelExportFailed));
     public static string Main_EventReportModelFailedFormat => Get(nameof(Main_EventReportModelFailedFormat));
     public static string Main_EventRestorePointCreated => Get(nameof(Main_EventRestorePointCreated));
@@ -3513,6 +3517,9 @@ namespace OmenCore.Localization
     public static string Main_FanModePresetNotFoundFormat => Get(nameof(Main_FanModePresetNotFoundFormat));
     public static string Main_FanModeTitle => Get(nameof(Main_FanModeTitle));
     public static string FanMode_HandoffFailed => Get(nameof(FanMode_HandoffFailed));
+    public static string FanMode_HandoffUnconfirmedFormat => Get(nameof(FanMode_HandoffUnconfirmedFormat));
+    public static string FanRpm_EstimatedFormat => Get(nameof(FanRpm_EstimatedFormat));
+    public static string FanRpm_EstimatedCaption => Get(nameof(FanRpm_EstimatedCaption));
     public static string Main_GpuPowerSetFormat => Get(nameof(Main_GpuPowerSetFormat));
     public static string Main_GpuPowerTitle => Get(nameof(Main_GpuPowerTitle));
     public static string Main_HotkeyOsdAutoBios => Get(nameof(Main_HotkeyOsdAutoBios));

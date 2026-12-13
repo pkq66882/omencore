@@ -1040,7 +1040,7 @@ namespace OmenCoreApp.Tests.Hardware
         }
 
         [Fact]
-        public void GetPreferredCapabilities_8F1C_EnablesV1FloorClearButKeepsUnverifiedFeaturesOff()
+        public void GetPreferredCapabilities_8F1C_WatchesHandOffsButKeepsUnverifiedFeaturesOff()
         {
             var caps = ModelCapabilityDatabase.GetPreferredCapabilities("8F1C", "HyperX OMEN Gaming Laptop 16-am2xxx");
 
@@ -1051,12 +1051,24 @@ namespace OmenCoreApp.Tests.Hardware
             caps.SupportsFanControlEc.Should().BeFalse("8F1C only has field evidence for WMI V1 fan control");
             caps.SupportsFanCurves.Should().BeFalse("the model database reports no firmware-held custom curve");
             caps.SupportsIndependentFanCurves.Should().BeFalse();
-            caps.AllowV1AutoModeFloorClear.Should().BeTrue(
-                "8F1C 5.0.3 logs show Max -> Auto/Quiet staying at ~6000 RPM because the conservative handoff skipped SetFanLevel(0,0)");
+            // Resolved the way FanControllerFactory.TryCreateWmiController resolves it.
+            var conservativeProfile = !caps.SupportsFanControlEc || !caps.UserVerified;
+            (caps.AllowV1AutoModeFloorClear ?? !conservativeProfile).Should().BeFalse(
+                "the (0, 0) floor clear was skipped in every 8F1C field log and has no record on this firmware: a level written without the countdown extension does not hold here (33 written at 2026-11-27 18:41:11, read back 16 within 11 s), so the hand-off's level hint leaves nothing to clear");
+            caps.ConfirmFanHandoffByLevelReadback.Should().BeTrue(
+                "the 8F1C logs show GetFanLevel answering with the level the firmware commands now (37 -> 47 -> 50 under Max, 2026-11-27 18:41:31), so the level leaving the maximum is the observable evidence that a hand-off back to the BIOS was accepted");
             caps.AllowDecoupledWmiThermalPolicyFallback.Should().BeFalse(
                 "enabling the WMI thermal-policy fallback was unverified (5.0.5 still shows the performance-mode no-op); keep the pre-R49 behaviour");
             caps.UserVerified.Should().BeFalse("no field report has confirmed the promoted capability set yet");
             caps.Notes.Should().Contain("8F1C");
+            caps.Notes.Should().NotContain("~6000 RPM",
+                "the field log records accepted commands, not a measured fan speed; the database must not state the disproven floor-clear causality as fact");
+            caps.Notes.Should().Contain("Every command in the logs was accepted",
+                "no refused command is on record for this board");
+            caps.Notes.Should().NotContain("manual level register",
+                "the readback does not hold the last write on this board (33 written at 18:41:11, read back 28 then 16); the first model claimed it did");
+            caps.Notes.Should().Contain("restores the current selection",
+                "the sustained wrong state on record (a stale 40% rewritten for 40 minutes, 2026-11-27 20:56) came from the thermal release, which now restores the current selection");
         }
 
         [Theory]
@@ -1082,6 +1094,8 @@ namespace OmenCoreApp.Tests.Hardware
             listed.HasFourZoneRgb.Should().BeFalse();
             listed.SupportsUndervolt.Should().BeFalse();
             listed.FanZoneCount.Should().Be(fallback.FanZoneCount);
+            listed.ConfirmFanHandoffByLevelReadback.Should().BeFalse(
+                "confirming a hand-off by the level readback needs a captured readback for that exact board");
         }
 
         [Theory]

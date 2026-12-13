@@ -222,6 +222,62 @@ namespace OmenCoreApp.Tests.ViewModels
         }
 
         [Fact]
+        public void UpdateFromMonitoringSample_LabelsAnEstimatedFanSpeed_AsAnEstimate()
+        {
+            // 8F1C has no tachometer: the monitor reports the commanded level times 100 as the
+            // speed ("2000" at level 20), which used to be shown exactly like a measurement.
+            var vm = CreateViewModel(out var logging, out _);
+            try
+            {
+                vm.CpuFanRpmCaption.Should().Be("RPM", "nothing has been reported yet");
+
+                vm.UpdateFromMonitoringSample(new MonitoringSample
+                {
+                    Fan1Rpm = 2000,
+                    Fan1RpmState = TelemetryDataState.Valid,
+                    Fan1RpmSource = RpmSource.Estimated,
+                    Fan2Rpm = 1800,
+                    Fan2RpmState = TelemetryDataState.Valid,
+                    Fan2RpmSource = RpmSource.HardwareMonitor
+                });
+
+                vm.CpuFanRpm.Should().Be(2000, "the figure itself is all the board can report");
+                vm.CpuFanRpmCaption.Should().Be("RPM (estimated)");
+                vm.GpuFanRpmCaption.Should().Be("RPM", "a measured speed is not labelled as an estimate");
+
+                // Same figures, now measured: the number did not move and the sample arrives
+                // far inside the projection interval, so only the changed source can carry it.
+                vm.UpdateFromMonitoringSample(new MonitoringSample
+                {
+                    Fan1Rpm = 2000,
+                    Fan1RpmState = TelemetryDataState.Valid,
+                    Fan1RpmSource = RpmSource.WmiBios,
+                    Fan2Rpm = 1800,
+                    Fan2RpmState = TelemetryDataState.Valid,
+                    Fan2RpmSource = RpmSource.HardwareMonitor
+                });
+
+                vm.CpuFanRpmCaption.Should().Be("RPM", "the label follows the source of the latest figure");
+
+                vm.UpdateFromMonitoringSample(new MonitoringSample
+                {
+                    Fan1Rpm = 2000,
+                    Fan1RpmState = TelemetryDataState.Valid,
+                    Fan1RpmSource = RpmSource.Estimated,
+                    Fan2Rpm = 1800,
+                    Fan2RpmState = TelemetryDataState.Valid,
+                    Fan2RpmSource = RpmSource.HardwareMonitor
+                });
+
+                vm.CpuFanRpmCaption.Should().Be("RPM (estimated)", "and back again when the estimate returns");
+            }
+            finally
+            {
+                logging.Dispose();
+            }
+        }
+
+        [Fact]
         public void UpdateFromMonitoringSample_WhenCpuPowerIsZero_ShowsUnavailablePowerDisplay()
         {
             var vm = CreateViewModel(out var logging);

@@ -236,10 +236,10 @@ namespace OmenCoreApp.Tests.Utils
 
             var summary = ModelIdentityResolutionService.Build(systemInfo, capabilities);
 
-            // 8F1C gained an exact entry in R49 (V1 auto-handoff floor clear), so the
-            // resolution source is now the ProductId match instead of the runtime fallback
-            // this fixture originally exercised. The wording below is still upstream's, and
-            // the point of the test - canonical English under a zh UI culture - is unchanged.
+            // 8F1C gained an exact entry in R49, so the resolution source is now the ProductId
+            // match instead of the runtime fallback this fixture originally exercised. The
+            // wording below is still upstream's, and the point of the test - canonical English
+            // under a zh UI culture - is unchanged.
             summary.ResolutionSource.Should().Be("Exact ProductId");
             summary.WarningText.Should().Be("Capability profile matched by ProductId, but the entry is not user-verified yet.");
             summary.KeyboardWarningText.Should().Be("Keyboard profile could not be matched from the current ProductId or WMI model.");

@@ -1028,11 +1028,51 @@ namespace OmenCore.Services
             _resumeDiagnostics = resumeDiagnostics;
             _ecOperationCoordinator = ecOperationCoordinator ?? new RuntimeEcOperationCoordinator(logging);
             _capabilities = capabilities;
+            if (_fanController is WmiFanControllerWrapper wmi)
+            {
+                wmi.HandoffUnconfirmed += OnHandoffUnconfirmed;
+                // The controller's post-hand-off watch needs to know whether the machine is cool:
+                // at running temperature the BIOS auto curve runs the fans near maximum by itself.
+                wmi.HandoffTemperatureProvider = () => Volatile.Read(ref _latestMaxTempC);
+            }
             _monitorPollPeriod = TimeSpan.FromMilliseconds(Math.Max(MonitorMinIntervalMs, pollMs));
             ThermalSamples = new ReadOnlyObservableCollection<ThermalSample>(_thermalSamples);
             FanTelemetry = new ReadOnlyObservableCollection<FanTelemetry>(_fanTelemetry);
             
             _logging.Info($"FanService initialized with backend: {Backend}, curve interval: {CurveUpdateIntervalMs}ms");
+        }
+
+        /// <summary>
+        /// A Max → Auto/Quiet hand-off was accepted, yet the fans were still at the maximum level
+        /// on a cool machine, also after the controller asserted the release once more (boards
+        /// with <see cref="ModelCapabilities.ConfirmFanHandoffByLevelReadback"/>). The fan mode
+        /// shown is what was requested. Raised on a thread-pool thread - marshal before touching
+        /// the UI. Arg: the canonical mode that was requested ("Auto" or "Quiet").
+        /// </summary>
+        public event EventHandler<string>? FanHandoffUnconfirmed;
+
+        private double _latestMaxTempC = -1;
+
+        private void OnHandoffUnconfirmed(string modeName, int lastLevel)
+        {
+            RecordFanCommand("HandoffUnconfirmed", modeName, false, $"fans still at level {lastLevel} on a cool machine, also after the re-asserted release");
+            var handlers = FanHandoffUnconfirmed;
+            if (handlers == null)
+            {
+                return;
+            }
+
+            foreach (EventHandler<string> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(this, modeName);
+                }
+                catch (Exception ex)
+                {
+                    _logging.Warn($"FanHandoffUnconfirmed subscriber failed: {ex.Message}");
+                }
+            }
         }
 
         /// <summary>
@@ -2067,6 +2107,14 @@ namespace OmenCore.Services
                         _stableReadings = 0;
                     }
                     
+                    // Hottest sensor of this poll, for the controller's post-hand-off watch (it
+                    // has no sensors of its own). Garbage readings stay out of it.
+                    var polledMaxTemp = Math.Max(cpuTemp, gpuTemp);
+                    if (polledMaxTemp is > 0 and <= 150)
+                    {
+                        Volatile.Write(ref _latestMaxTempC, polledMaxTemp);
+                    }
+
                     // Check thermal protection FIRST (overrides Auto mode when temps critical)
                     CheckThermalProtection(cpuTemp, gpuTemp);
                     EvaluateMaxAutoReturn(cpuTemp, gpuTemp);
@@ -2497,7 +2545,72 @@ namespace OmenCore.Services
 
             _logging.Info($"Thermal release floor ended after {ThermalReleaseFloorSeconds:F0}s ({maxTemp:F0}°C) - returning fans to BIOS auto");
             RecordFanCommand("ThermalProtection.FloorExpired", "BIOS auto", true, $"maxTemp={maxTemp:F1}C");
-            RestoreAutoControlSerialized();
+            if (RestoreAutoControlSerialized())
+            {
+                // Nothing manual is applied any more. Left at 40, this value was snapshotted by the
+                // next thermal event and "restored" by hand after it.
+                _lastAppliedFanPercent = -1;
+            }
+            else
+            {
+                _logging.Error("BIOS auto control was not confirmed after the thermal release floor; the fans stay at the floor level");
+                RecordFanCommand("ThermalProtection.FloorExpired", "BIOS auto", false, "Controller returned false");
+            }
+        }
+
+        /// <summary>
+        /// End of a thermal event with Auto selected. While the machine is still warm the fans get a
+        /// manual floor for <see cref="ThermalReleaseFloorSeconds"/> (BIOS auto would drop them to
+        /// 0 on some models, v2.3.1); once it is cool the BIOS gets control straight back.
+        /// </summary>
+        /// <param name="alreadyHandedOff">The caller re-applied an Auto preset, which is itself the hand-off to the BIOS.</param>
+        private void ReleaseThermalToAutoControl(bool stillWarm, DateTime now, double maxTemp, bool alreadyHandedOff)
+        {
+            if (!stillWarm)
+            {
+                if (alreadyHandedOff)
+                {
+                    // One hand-off per release: repeating it would only send the same firmware
+                    // writes again (4-5 s per WMI call on some V1 boards).
+                    _logging.Info("Auto preset re-applied after thermal protection - the BIOS has the fans");
+                    _lastAppliedFanPercent = -1;
+                    return;
+                }
+
+                // Truly cool - safe to let BIOS control
+                _logging.Info("Restoring fan control to BIOS auto mode (temps low enough)");
+                if (RestoreAutoControlSerialized())
+                {
+                    _lastAppliedFanPercent = -1;
+                }
+                else
+                {
+                    RecordFanCommand("ThermalProtection.Release", "BIOS auto", false, "Controller returned false");
+                    _logging.Error("BIOS auto control was not confirmed after thermal protection; the fans keep the thermal level");
+                }
+                return;
+            }
+
+            _logging.Info($"Setting minimum {ThermalReleaseMinFanPercent}% fan floor for {ThermalReleaseFloorSeconds:F0}s (temps still {maxTemp:F0}°C)");
+            if (SetFanSpeedSerialized(ThermalReleaseMinFanPercent))
+            {
+                _lastAppliedFanPercent = ThermalReleaseMinFanPercent;
+                _thermalReleaseFloorSince = now;
+                return;
+            }
+
+            // The floor write was refused (a Max latch that did not clear, a busy EC). The fans
+            // would keep the thermal level with nothing owning it: hand them to the BIOS instead.
+            _logging.Warn($"The {ThermalReleaseMinFanPercent}% release floor could not be written - returning the fans to BIOS auto control instead");
+            if (RestoreAutoControlSerialized())
+            {
+                _lastAppliedFanPercent = -1;
+            }
+            else
+            {
+                RecordFanCommand("ThermalProtection.Release", "BIOS auto", false, "Neither the release floor nor BIOS auto control was accepted");
+                _logging.Error("Neither the release floor nor BIOS auto control was accepted after thermal protection");
+            }
         }
 
         private void CheckThermalProtection(double cpuTemp, double gpuTemp)
@@ -2682,63 +2795,93 @@ namespace OmenCore.Services
                 // If temps are still "gaming warm" (above ThermalSafeReleaseTemp), keep fans
                 // spinning at minimum floor to prevent 0 RPM bug on Victus/OMEN laptops.
                 bool stillWarm = maxTemp >= ThermalSafeReleaseTemp;
-                
-                // BUG FIX #32: Restore the ORIGINAL fan state from BEFORE thermal protection
-                // Not necessarily _activePreset, which may have been changed during thermal event
-                if (_preThermalFanMode == "Max")
+
+                // Restore what is selected NOW. The snapshot taken when protection kicked in
+                // (BUG FIX #32) used to be restored unconditionally, and that resurrected states
+                // the user had already left:
+                //  - a Max or preset picked before the event came back although the user had
+                //    switched away during it, so the fans were forced back to maximum while the
+                //    mode shown stayed on the newer choice;
+                //  - the manual-speed branch keyed off _preThermalFanPercent alone, and that
+                //    value was often just the 40 % of an earlier release floor: the level was
+                //    then written by hand and rewritten by the keepalive for 40 minutes while the
+                //    mode read Auto (8F1C field log 2026-11-27, 20:56-21:36).
+                // The protection itself is unchanged: it forced its level for the whole event.
+                // The selection is read once: ApplyPreset assigns these fields on its caller's
+                // thread, without the lock this loop holds for its writes.
+                var selectedMode = _currentFanMode;
+                var selectedPreset = _activePreset;
+                bool selectionChanged =
+                    !string.Equals(selectedMode, _preThermalFanMode, StringComparison.OrdinalIgnoreCase) ||
+                    !ReferenceEquals(selectedPreset, _preThermalPreset);
+
+                if (string.Equals(selectedMode, "Max", StringComparison.OrdinalIgnoreCase))
                 {
-                    _logging.Info($"Restoring Max fan mode after thermal protection");
-                    ApplyMaxCoolingSerialized();
-                    SetFanSpeedSerialized(100);
-                    _currentFanMode = "Max";
+                    // Max is selected now: it was before the event, or the user picked it during it.
+                    _logging.Info(selectionChanged
+                        ? "Applying the Max fan mode selected during thermal protection"
+                        : "Restoring Max fan mode after thermal protection");
+                    var maxApplied = ApplyMaxCoolingSerialized();
+                    var levelApplied = SetFanSpeedSerialized(100);
                     _lastAppliedFanPercent = 100;
-                }
-                else if (_preThermalPreset != null)
-                {
-                    _logging.Info($"Restoring preset '{_preThermalPreset.Name}' after thermal protection");
-                    ApplyPresetSerialized(_preThermalPreset);
-                    _activePreset = _preThermalPreset;
-                    
-                    // If still warm and restoring to Auto/Default preset, set minimum fan floor
-                    if (stillWarm && FanModeNameResolver.IsAutoAlias(_preThermalPreset.Name))
+                    if (!maxApplied && !levelApplied)
                     {
-                        _logging.Info($"Setting minimum {ThermalReleaseMinFanPercent}% fan floor for {ThermalReleaseFloorSeconds:F0}s (temps still {maxTemp:F0}°C)");
-                        SetFanSpeedSerialized(ThermalReleaseMinFanPercent);
-                        _lastAppliedFanPercent = ThermalReleaseMinFanPercent;
-                        _thermalReleaseFloorSince = now;
+                        RecordFanCommand("ThermalProtection.Release", "Max", false, "Neither the Max command nor the 100% level was accepted");
+                        _logging.Error("Max fan mode could not be re-applied after thermal protection");
                     }
                 }
-                else if (_preThermalFanPercent > 0)
+                else if (selectedPreset != null && !FanModeNameResolver.IsAutoAlias(selectedPreset.Name))
                 {
-                    // v2.6.1: Don't restore to low fan speeds if temps are still warm!
-                    // This was causing temp yo-yo on high-power laptops (i9/4090)
-                    int restorePercent = _preThermalFanPercent;
-                    if (stillWarm && restorePercent < ThermalReleaseMinFanPercent)
+                    _logging.Info(selectionChanged
+                        ? $"Applying the preset selected during thermal protection ('{selectedPreset.Name}')"
+                        : $"Restoring preset '{selectedPreset.Name}' after thermal protection");
+                    if (!ApplyPresetSerialized(selectedPreset))
                     {
-                        _logging.Info($"Temps still warm ({maxTemp:F0}°C) - using minimum {ThermalReleaseMinFanPercent}% instead of {restorePercent}%");
-                        restorePercent = ThermalReleaseMinFanPercent;
+                        RecordFanCommand("ThermalProtection.Release", selectedPreset.Name, false, "Controller returned false");
+                        _logging.Error($"Preset '{selectedPreset.Name}' could not be re-applied after thermal protection");
                     }
-                    _logging.Info($"Restoring fan speed {restorePercent}% after thermal protection");
-                    SetFanSpeedSerialized(restorePercent);
-                    _lastAppliedFanPercent = restorePercent;
                 }
-                else
+                else if (_curveEnabled)
                 {
-                    // No pre-thermal state - restore to BIOS auto mode
-                    // BUG FIX v2.3.1: If still warm, set minimum fan floor to prevent 0 RPM
-                    if (stillWarm)
+                    // A fan curve owns the level again: its engine was never stopped and writes on
+                    // its next tick. Put its last level back so the fans neither stay at the thermal
+                    // level nor fall to the BIOS curve until then.
+                    int lastCurvePercent = Math.Max(_lastAppliedFanPercent, selectionChanged ? 0 : _preThermalFanPercent);
+                    if (lastCurvePercent > 0)
                     {
-                        _logging.Info($"Setting minimum {ThermalReleaseMinFanPercent}% fan floor for {ThermalReleaseFloorSeconds:F0}s (temps still {maxTemp:F0}°C)");
-                        SetFanSpeedSerialized(ThermalReleaseMinFanPercent);
-                        _lastAppliedFanPercent = ThermalReleaseMinFanPercent;
-                        _thermalReleaseFloorSince = now;
+                        int restorePercent = lastCurvePercent;
+                        // v2.6.1: Don't restore to low fan speeds if temps are still warm!
+                        // This was causing temp yo-yo on high-power laptops (i9/4090)
+                        if (stillWarm && restorePercent < ThermalReleaseMinFanPercent)
+                        {
+                            _logging.Info($"Temps still warm ({maxTemp:F0}°C) - using minimum {ThermalReleaseMinFanPercent}% instead of {restorePercent}%");
+                            restorePercent = ThermalReleaseMinFanPercent;
+                        }
+                        _logging.Info($"Restoring fan speed {restorePercent}% after thermal protection (the fan curve resumes on its next tick)");
+                        if (SetFanSpeedSerialized(restorePercent))
+                        {
+                            _lastAppliedFanPercent = restorePercent;
+                        }
+                        else
+                        {
+                            RecordFanCommand("ThermalProtection.Release", $"{restorePercent}%", false, "Controller returned false");
+                            _logging.Warn($"Fan speed {restorePercent}% was not accepted after thermal protection; the fan curve writes on its next tick");
+                        }
                     }
                     else
                     {
-                        // Truly cool (<55°C) - safe to let BIOS control
-                        _logging.Info("Restoring fan control to BIOS auto mode (temps low enough)");
-                        RestoreAutoControlSerialized();
+                        _logging.Info("Fan curve takes over on its next tick");
                     }
+                }
+                else
+                {
+                    // Auto is selected (with or without an Auto preset): BIOS-controlled.
+                    var autoPresetHandedOff = selectedPreset != null && ApplyPresetSerialized(selectedPreset);
+                    if (selectedPreset != null && !autoPresetHandedOff)
+                    {
+                        _logging.Warn($"Auto preset '{selectedPreset.Name}' was not re-applied after thermal protection - handing the fans to the BIOS directly");
+                    }
+                    ReleaseThermalToAutoControl(stillWarm, now, maxTemp, alreadyHandedOff: autoPresetHandedOff);
                 }
                 
                 // Clear pre-thermal state
@@ -3658,6 +3801,10 @@ namespace OmenCore.Services
             // Stop the curve and the monitor loop first: a tick between the restore and the stop would write a manual speed again.
             DisableCurve();
             Stop();
+            if (_fanController is WmiFanControllerWrapper wmi)
+            {
+                wmi.HandoffUnconfirmed -= OnHandoffUnconfirmed;
+            }
 
             // Restore system auto-control before shutting down
             // This returns fans to BIOS/Windows default control instead of staying at last manual setting

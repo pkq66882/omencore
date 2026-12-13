@@ -6310,6 +6310,12 @@
   <data name="TrayIcon_FanNone" xml:space="preserve">
     <value>Вентилятор: —</value>
   </data>
+  <data name="TrayIcon_FanRpmSingleEstimated" xml:space="preserve">
+    <value>Вентилятор: {0} об/мин (оценка)</value>
+  </data>
+  <data name="TrayIcon_FanRpmDualEstimated" xml:space="preserve">
+    <value>CPU-вентилятор: {0} · GPU-вентилятор: {1} об/мин (оценка)</value>
+  </data>
   <data name="TrayIcon_BatteryPlaceholder" xml:space="preserve">
     <value>Батарея: —</value>
   </data>
@@ -9486,6 +9492,21 @@
   </data>
   <data name="Main_EventQuietSafetyRestored" xml:space="preserve">
     <value>✅ Защита тихого режима: вентиляторы → тихо (температура в норме)</value>
+  </data>
+  <data name="Main_EventQuietSafetyRestoreFailed" xml:space="preserve">
+    <value>⚠️ Защита тихого режима: температура в норме, но вентиляторы не вернулись в тихий режим — проверьте управление вентиляторами</value>
+  </data>
+  <data name="Main_EventFanHandoffUnconfirmedFormat" xml:space="preserve">
+    <value>⚠️ Вентиляторы всё ещё на максимуме после переключения на {0}</value>
+  </data>
+  <data name="FanMode_HandoffUnconfirmedFormat" xml:space="preserve">
+    <value>Вентиляторы всё ещё работают на максимуме после переключения на {0}, хотя система не нагрета. Переключение отправлено ещё раз. Если они остаются громкими, переключите режим вентиляторов ещё раз или проверьте, не управляет ли вентиляторами другая программа (например, OMEN Gaming Hub).</value>
+  </data>
+  <data name="FanRpm_EstimatedFormat" xml:space="preserve">
+    <value>~{0} RPM (оценка)</value>
+  </data>
+  <data name="FanRpm_EstimatedCaption" xml:space="preserve">
+    <value>RPM (оценка)</value>
   </data>
   <data name="Main_HotkeyOsdAutoBios" xml:space="preserve">
     <value>Авто (управление BIOS)</value>

@@ -42,10 +42,13 @@ namespace OmenCoreApp.Tests.ViewModels
             public int ApplyPresetCallCount { get; private set; }
             public int ApplyCustomCurveCallCount { get; private set; }
 
+            /// <summary>Decides what ApplyPreset answers; null means every preset is accepted.</summary>
+            public Func<FanPreset, bool>? ApplyPresetResult { get; set; }
+
             public bool ApplyPreset(FanPreset preset)
             {
                 ApplyPresetCallCount++;
-                return true;
+                return ApplyPresetResult?.Invoke(preset) ?? true;
             }
 
             public bool ApplyCustomCurve(System.Collections.Generic.IEnumerable<FanCurvePoint> curve)
@@ -602,6 +605,26 @@ namespace OmenCoreApp.Tests.ViewModels
 
             confirmedName.Should().NotBeNullOrEmpty();
             vm.SelectedPreset.Should().NotBeNull("a performance-alias mode name should resolve to a real preset, same as the sync ApplyFanMode path");
+        }
+
+        [Fact]
+        public async Task ApplyFanModeAsync_WhenThePresetIsNotConfirmed_ReturnsNull_AndKeepsTheCardOnTheModeTheFansHave()
+        {
+            // The preset's own name used to be returned whatever the fan service answered, and
+            // the card that was asked for stayed selected while the fans were still on the
+            // previous mode - the "Auto is shown, the fans did not follow" picture.
+            var vm = CreateViewModel();
+            var fanService = GetFanService(vm);
+            var controller = GetTestFanController(vm);
+            await vm.ApplyFanModeAsync("Quiet");
+            controller.ApplyPresetResult = preset => preset.Name != "Performance";
+
+            var confirmedName = await vm.ApplyFanModeAsync("Performance");
+
+            confirmedName.Should().BeNull("the fan service did not confirm the preset");
+            (fanService.GetCurrentFanMode() ?? fanService.ActivePresetName).Should().Be("Quiet", "the service keeps the mode the hardware still has");
+            vm.SelectedPreset?.Name.Should().Be("Quiet", "so the card that was clicked must not stay selected on its own");
+            controller.ApplyPresetCallCount.Should().Be(2, "the refused preset is applied once, not re-applied by the re-selection");
         }
 
         [Fact]

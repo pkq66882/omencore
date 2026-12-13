@@ -6310,6 +6310,12 @@
   <data name="TrayIcon_FanNone" xml:space="preserve">
     <value>Fan: —</value>
   </data>
+  <data name="TrayIcon_FanRpmSingleEstimated" xml:space="preserve">
+    <value>Fan: {0} RPM (tahmini)</value>
+  </data>
+  <data name="TrayIcon_FanRpmDualEstimated" xml:space="preserve">
+    <value>CPU Fan: {0} · GPU Fan: {1} RPM (tahmini)</value>
+  </data>
   <data name="TrayIcon_BatteryPlaceholder" xml:space="preserve">
     <value>Pil: —</value>
   </data>
@@ -9486,6 +9492,21 @@
   </data>
   <data name="Main_EventQuietSafetyRestored" xml:space="preserve">
     <value>✅ Sessiz mod koruması: fanlar → sessiz (sıcaklık düzeldi)</value>
+  </data>
+  <data name="Main_EventQuietSafetyRestoreFailed" xml:space="preserve">
+    <value>⚠️ Sessiz mod koruması: sıcaklık düzeldi, ancak fanlar sessiz moda dönmedi — fan denetimini kontrol edin</value>
+  </data>
+  <data name="Main_EventFanHandoffUnconfirmedFormat" xml:space="preserve">
+    <value>⚠️ {0} moduna geçildikten sonra fanlar hâlâ maksimumda</value>
+  </data>
+  <data name="FanMode_HandoffUnconfirmedFormat" xml:space="preserve">
+    <value>{0} moduna geçildikten sonra fanlar hâlâ maksimumda çalışıyor, oysa sistem sıcak değil. Geçiş bir kez daha gönderildi. Fanlar sesli kalmaya devam ederse fan modunu yeniden değiştirin veya fanları başka bir programın (örneğin OMEN Gaming Hub) yönetip yönetmediğini kontrol edin.</value>
+  </data>
+  <data name="FanRpm_EstimatedFormat" xml:space="preserve">
+    <value>~{0} RPM (tahmini)</value>
+  </data>
+  <data name="FanRpm_EstimatedCaption" xml:space="preserve">
+    <value>RPM (tahmini)</value>
   </data>
   <data name="Main_HotkeyOsdAutoBios" xml:space="preserve">
     <value>Otomatik (BIOS denetimi)</value>

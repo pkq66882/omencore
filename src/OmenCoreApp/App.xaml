@@ -37,6 +37,7 @@
             <local:CorsairPresetNameDisplayConverter x:Key="CorsairPresetNameDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:AudioVizModeDisplayConverter x:Key="AudioVizModeDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:FxNameDisplayConverter x:Key="FxNameDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
+            <local:FanRpmTextDisplayConverter x:Key="FanRpmTextDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:RiskLevelDisplayConverter x:Key="RiskLevelDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:ModelNameDisplayConverter x:Key="ModelNameDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />
             <local:GpuSwitchModeDisplayConverter x:Key="GpuSwitchModeDisplay" xmlns:local="clr-namespace:OmenCore.Utils" />

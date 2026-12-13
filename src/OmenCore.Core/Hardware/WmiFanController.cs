@@ -100,6 +100,66 @@ namespace OmenCore.Hardware
         private Timer? _countdownExtensionTimer;
         private readonly object _countdownTimerLock = new();
         private int _countdownCallbackActive;
+
+        // The countdown-extension timer re-asserts fan state from a thread-pool thread, while a
+        // user transition (Max -> Auto is a SEQUENCE: clear Max, Default policy, level release)
+        // runs on another thread. A transition holds this lock for its whole sequence and a
+        // keepalive tick that finds it taken skips: without that, a Max re-assert could land
+        // between two steps of the sequence and leave the firmware at maximum while the
+        // controller believes Auto is active. The 8F1C field log shows the keepalive firing
+        // inside the Max verification ("[FanKeepalive] Fan mode keepalive active: Performance
+        // (write #1)", 2026-12-04 04:45:45, 3 s after StartCountdownExtension).
+        private readonly object _firmwareWriteLock = new();
+
+        // Post-hand-off watch, for boards whose GetFanLevel answers with the level the firmware
+        // is commanding now (see ModelCapabilities.ConfirmFanHandoffByLevelReadback). Field log
+        // 2026-11-27 18:41:11: a level of 33 was written and read back 28, then 16, 16, 16 - the
+        // readback follows the firmware, not the last write. Under Max it ramps to a ceiling of
+        // 50-52 and it is what shows whether a hand-off back to the BIOS really released the
+        // fans. Sampled off the caller's thread; any later write through this controller
+        // (_handoffVersion) cancels it, so it never fights a newer selection, a curve or the
+        // thermal protection.
+        private int _handoffVersion;
+        private bool _confirmHandoffByLevel;
+        private CancellationTokenSource? _handoffConfirmation;
+        /// <summary>Level (0-55 scale) from which the firmware is taken to be commanding maximum; the boards seen read 50-52 under Max.</summary>
+        internal const int HandoffStillAtMaxLevel = 48;
+        /// <summary>
+        /// Below this temperature no OEM auto curve runs the fans at maximum, so "still at
+        /// maximum and cool" is a hand-off that did not take. Above it nothing is reported: at
+        /// 71-95 °C under load (8F1C) the BIOS runs these fans near maximum on its own, and this
+        /// board's WMI thermal zone is at times accepted 20-30 °C too cold (field log
+        /// 2026-11-27 20:56: "released (62 °C)" between LHM readings of 86 °C), so the bar is
+        /// set where even such a reading does not count as cool.
+        /// </summary>
+        internal const double HandoffCoolTempC = 60.0;
+        /// <summary>Consecutive at-maximum-and-cool samples before the release is re-asserted, and again before it is reported.</summary>
+        internal const int HandoffConfirmSamples = 3;
+        internal int HandoffConfirmationIntervalMs { get; set; } = 5000;
+        internal int HandoffConfirmationMaxSamples { get; set; } = 360;
+        internal Func<int, CancellationToken, Task>? HandoffConfirmationDelay { get; set; }
+        /// <summary>Hottest sensor in °C, or a value below 0 when unknown (wired by FanService).</summary>
+        internal Func<double>? HandoffTemperatureProvider { get; set; }
+        /// <summary>
+        /// True while another writer holds a fan write lease (fan cleaning, guided verification,
+        /// calibration). Those write WMI directly, so no transition of this controller cancels
+        /// the watch: it ends at its next sample instead of re-asserting a release into their
+        /// writes - fan cleaning holds the fans at maximum on purpose. The same guard the
+        /// countdown keepalive uses.
+        /// </summary>
+        internal Func<bool> HandoffWatchSuspended { get; set; } = () => FanService.IsAnyDiagnosticModeActive;
+        internal Task? PendingHandoffConfirmation { get; private set; }
+
+        /// <summary>
+        /// Raised (thread-pool thread) when a hand-off back to the BIOS left the fans at the
+        /// maximum level on a cool machine, even after the release was asserted once more.
+        /// Args: the canonical mode that was requested ("Auto" or "Quiet") and the last level read.
+        /// </summary>
+        internal event Action<string, int>? HandoffUnconfirmed;
+        private const int MaxFlagSettleMs = 80;
+        private const int MaxVerifiedLevel = 40;
+        private const int MaxRampMinSamples = 4;
+        private const int MaxRampMinRise = 8;
         private const int CountdownExtensionIntervalMs = 5000;
         private const int CountdownExtensionInitialDelayMs = 3000;
         private bool _countdownExtensionEnabled = false;
@@ -203,6 +263,9 @@ namespace OmenCore.Hardware
         public void NoteExternalManualOverride()
         {
             IsManualControlActive = true;
+            // The write went past this controller, so it supersedes a hand-off watch here
+            // exactly like a write through it would.
+            BeginFirmwareTransition();
         }
 
         /// <summary>
@@ -269,9 +332,11 @@ namespace OmenCore.Hardware
             bool allowV1AutoModeFloorClear = true,
             int? maxModeDropChecksBeforeReapply = null,
             ushort[]? ecFanTachometerOffsets = null,
-            bool skipV1LevelHint = false)
+            bool skipV1LevelHint = false,
+            bool confirmHandoffByLevel = false)
         {
             _skipV1LevelHint = skipV1LevelHint;
+            _confirmHandoffByLevel = confirmHandoffByLevel;
             _hwMonitor = hwMonitor;
             _logging = logging;
             _wmiBios = injectedWmiBios ?? new HpWmiBios(logging);
@@ -297,7 +362,7 @@ namespace OmenCore.Hardware
                     ? $"model database: {modelMaxFanLevel.Value}"
                     : "auto-detected";
             _logging?.Info($"WmiFanController: Max fan level = {_maxFanLevel} ({maxFanLevelSource})");
-            _logging?.Info($"WmiFanController: Capabilities — MaxModeDropChecksBeforeReapply={_maxModeDropChecksBeforeReapply}, AllowV1AutoModeFloorClear={_allowV1AutoModeFloorClear}, StrictFanModeReadback={_strictFanModeReadback}");
+            _logging?.Info($"WmiFanController: Capabilities — MaxModeDropChecksBeforeReapply={_maxModeDropChecksBeforeReapply}, AllowV1AutoModeFloorClear={_allowV1AutoModeFloorClear}, StrictFanModeReadback={_strictFanModeReadback}, ConfirmHandoffByLevelReadback={_confirmHandoffByLevel}");
         }
         
         // Helper methods for getting sensor data with WMI BIOS fallback
@@ -393,6 +458,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool ApplyPreset(FanPreset preset)
         {
+            lock (_firmwareWriteLock)
+            {
+                return ApplyPresetCore(preset);
+            }
+        }
+
+        private bool ApplyPresetCore(FanPreset preset)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot apply preset: WMI BIOS not available");
@@ -480,8 +555,12 @@ namespace OmenCore.Hardware
                     // Rollback: if SetFanMax was accepted by BIOS but verification failed, make sure to clear the hardware override
                     try
                     {
-                        // Reset FanMax flag on BIOS to avoid leaving hardware stuck in Max mode
-                        _wmiBios.SetFanMax(false);
+                        // Through the readback ladder rather than one blind write: this is the one
+                        // place that used to release Max without looking at the flag.
+                        if (!ClearFirmwareMaxLatch("Max rollback after failed verification", forceClear: true))
+                        {
+                            _logging?.Error("Max rollback: the firmware Max latch did not clear after the failed verification; the fans may stay at the Max speed");
+                        }
                         _commandVerifyFailCount++; // track a failed verification attempt
                         _logging?.Warn("SetFanMax verification failed — rolled back hardware override and incremented failure counter");
                     }
@@ -500,15 +579,16 @@ namespace OmenCore.Hardware
                 
                 // For non-Max presets, only run reset sequence if we were in max mode
                 // This avoids unnecessary delays when switching between non-max presets
+                var maxResetReleasedFloor = true;
                 if (IsManualControlActive)
                 {
-                    if (!ResetFromMaxMode())
+                    maxResetReleasedFloor = ResetFromMaxMode();
+                    if (!maxResetReleasedFloor)
                     {
-                        // Do not block the target mode here: ClearV1AutoModeFloor failures are
-                        // already fatal on the Auto/Default path below. For Quiet/Performance a
-                        // mode change can release the floor by itself, and refusing to switch
-                        // would trap every V1 board that rejects SetFanLevel(0,0) on Max.
-                        _logging?.Warn($"Preset '{preset.Name}': the Max reset could not confirm the manual fan floor clear; continuing, the target mode may still release it");
+                        // Not fatal on its own: the release is retried once the target policy
+                        // is written below (the Auto path sends it there too). Only a release
+                        // that fails there as well refuses the preset.
+                        _logging?.Warn($"Preset '{preset.Name}': the Max reset could not confirm the manual fan floor clear; retrying after the policy write");
                     }
                 }
 
@@ -582,11 +662,10 @@ namespace OmenCore.Hardware
                         var levelBeforeFloorClear = ReadFanLevelSnapshot();
                         if (!ClearV1AutoModeFloor("preset auto handoff"))
                         {
-                            // The WMI mode write was accepted but the floor clear was not. On a
-                            // board where Max was applied through SetFanLevel (the ceiling
-                            // fallback), the manual level is still latched, so reporting success
-                            // here is exactly how the UI ended up showing Auto while the fans
-                            // stayed at ~6000 RPM (8F1C field log, 2026-12-04).
+                            // The mode write was accepted but the level write was not. The level
+                            // the previous mode left behind then stays in effect until the BIOS
+                            // reclaims it, so the preset is not reported as applied: the previous
+                            // mode is kept instead of claiming Auto.
                             _logging?.Error($"Preset '{preset.Name}': BIOS auto was accepted but the V1 manual fan floor could not be cleared; keeping the previous fan mode instead of claiming Auto");
                             return false;
                         }
@@ -594,7 +673,17 @@ namespace OmenCore.Hardware
                     }
                     else
                     {
-                        // Non-default mode - start countdown extension to keep it active
+                        // Non-default mode. A manual level left by Max is a floor under
+                        // Quiet/Performance too, so when the Max reset could not release it,
+                        // retry now that the target policy is in place, and do not report the
+                        // preset when the firmware still refuses the release.
+                        if (!maxResetReleasedFloor && !ClearV1AutoModeFloor($"preset '{preset.Name}'"))
+                        {
+                            _logging?.Error($"Preset '{preset.Name}': the manual fan floor could not be released after the policy write; keeping the previous fan mode");
+                            return false;
+                        }
+
+                        // Start countdown extension to keep it active
                         StartCountdownExtension();
                     }
 
@@ -608,6 +697,7 @@ namespace OmenCore.Hardware
                     // This fixes the bug where Maximum TGP was being reset to Medium
                     
                     _logging?.Info($"✓ Applied preset: {preset.Name} (Mode: {mode})");
+                    BeginHandoffConfirmation(preset.Name, mode, preset.Curve?.Count > 0);
                     return true;
                 }
                 else
@@ -628,6 +718,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool ApplyCustomCurve(IEnumerable<FanCurvePoint> curve)
         {
+            lock (_firmwareWriteLock)
+            {
+                return ApplyCustomCurveCore(curve);
+            }
+        }
+
+        private bool ApplyCustomCurveCore(IEnumerable<FanCurvePoint> curve)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot apply custom curve: WMI BIOS not available");
@@ -686,6 +786,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool SetFanSpeed(int percent)
         {
+            lock (_firmwareWriteLock)
+            {
+                return SetFanSpeedCore(percent);
+            }
+        }
+
+        private bool SetFanSpeedCore(int percent)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot set fan speed: WMI BIOS not available");
@@ -743,11 +853,22 @@ namespace OmenCore.Hardware
                     }
                     else
                     {
-                        // For <100%, disable max mode only if we were actually in max mode.
-                        // Avoid sending redundant SetFanMax(false) on every curve tick.
-                        if (_isMaxModeActive)
+                        // For <100%, release the firmware Max latch first when this controller
+                        // holds Max or the flag reads set, and confirm the release. This used
+                        // to be one blind SetFanMax(false): a latch that stayed set overrode
+                        // the level written below, so the fans kept the Max speed while the
+                        // caller reported the new percentage. A steady curve tick (neither
+                        // condition) still sends no Max write.
+                        if (!ReleaseMaxForManualLevel($"fan speed {percent}%"))
                         {
-                            _wmiBios.SetFanMax(false);
+                            _logging?.Error($"Cannot set fan speed to {percent}%: the firmware Max latch did not clear (attempt {attempt}/{maxRetries})");
+                            AddCommandToHistory($"SetFanSpeed({percent})", false, "Firmware Max latch did not clear", rpmBefore, null);
+                            if (attempt < maxRetries)
+                            {
+                                Thread.Sleep(retryDelayMs);
+                                continue;
+                            }
+                            return false;
                         }
                         
                         byte fanLevel = MapFanPercentToWmiLevel(percent, _maxFanLevel);
@@ -830,6 +951,16 @@ namespace OmenCore.Hardware
         /// <returns>True if both fans were set successfully</returns>
         public bool SetFanSpeeds(int cpuPercent, int gpuPercent)
         {
+            lock (_firmwareWriteLock)
+            {
+                return SetFanSpeedsCore(cpuPercent, gpuPercent);
+            }
+        }
+
+        private bool SetFanSpeedsCore(int cpuPercent, int gpuPercent)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot set fan speeds: WMI BIOS not available");
@@ -870,11 +1001,12 @@ namespace OmenCore.Hardware
                 }
                 else
                 {
-                    // Disable max mode only if we were actually in max mode.
-                    // Avoid redundant SetFanMax(false) writes during steady-state curves.
-                    if (_isMaxModeActive)
+                    // Same as SetFanSpeed: release and confirm the Max latch before a level
+                    // below 100% is written (see ReleaseMaxForManualLevel).
+                    if (!ReleaseMaxForManualLevel($"fan speeds {cpuPercent}%/{gpuPercent}%"))
                     {
-                        _wmiBios.SetFanMax(false);
+                        _logging?.Error($"Cannot set fan speeds to {cpuPercent}%/{gpuPercent}%: the firmware Max latch did not clear");
+                        return false;
                     }
 
                     // Single-fan 0% requests on percentage-scale firmware can leave the EC in an
@@ -935,29 +1067,33 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool SetMaxFanSpeed(bool enabled)
         {
+            lock (_firmwareWriteLock)
+            {
+                return SetMaxFanSpeedCore(enabled);
+            }
+        }
+
+        private bool SetMaxFanSpeedCore(bool enabled)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot set max fan: WMI BIOS not available");
                 return false;
             }
 
-            var ok = _wmiBios.SetFanMax(enabled);
-            if (!ok)
+            if (!enabled)
             {
-                return false;
-            }
+                // Leaving Max through the readback/escalation ladder instead of one
+                // unconfirmed SetFanMax(false): a latch that stays set is reported here
+                // rather than dropped.
+                if (!ClearFirmwareMaxLatch("max fan disable", forceClear: true))
+                {
+                    _logging?.Error("Cannot leave Max fan mode: the firmware Max latch did not clear");
+                    return false;
+                }
 
-            if (enabled)
-            {
-                IsManualControlActive = true;
-                _isMaxModeActive = true;
-                _lastManualFanPercent = 100;
-                _lastMaxModeMaintenanceUtc = DateTime.MinValue;
-                ResetMaxModeHealthTracking();
-                StartCountdownExtension();
-            }
-            else
-            {
                 _isMaxModeActive = false;
                 _lastManualFanPercent = -1;
                 ResetMaxModeHealthTracking();
@@ -967,7 +1103,30 @@ namespace OmenCore.Hardware
                 {
                     StopCountdownExtension();
                 }
+
+                return true;
             }
+
+            var ok = _wmiBios.SetFanMax(enabled);
+            if (!ok)
+            {
+                return false;
+            }
+
+            // Diagnostics only. Max stays "applied" on the accepted command, as before: a
+            // board whose flag does not echo would otherwise lose this (hotkey) path, and
+            // "accepted but ineffective" is already covered by FanService's deferred
+            // verification. Until now nothing recorded what 0x26 says during Max.
+            System.Threading.Thread.Sleep(MaxFlagSettleMs);
+            var flag = ReadMaxFlag();
+            _logging?.Info($"Firmware Max flag after SetFanMax(true): {(flag.HasValue ? (flag.Value ? "set" : "clear") : "n/a (0x26 not answered)")}");
+
+            IsManualControlActive = true;
+            _isMaxModeActive = true;
+            _lastManualFanPercent = 100;
+            _lastMaxModeMaintenanceUtc = DateTime.MinValue;
+            ResetMaxModeHealthTracking();
+            StartCountdownExtension();
 
             return true;
         }
@@ -977,6 +1136,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool SetPerformanceMode(string modeName, bool releaseManualLevel = true)
         {
+            lock (_firmwareWriteLock)
+            {
+                return SetPerformanceModeCore(modeName, releaseManualLevel);
+            }
+        }
+
+        private bool SetPerformanceModeCore(string modeName, bool releaseManualLevel)
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot set performance mode: WMI BIOS not available");
@@ -997,9 +1166,13 @@ namespace OmenCore.Hardware
                 fanMode = HpWmiBios.FanMode.Default;
             }
 
+            // The tray Quiet/Balanced path arrives here straight from Max. Remember it: the
+            // manual level has to be released once the policy is written.
+            var leftManualState = IsManualControlActive || _isMaxModeActive;
+
             // Clear the firmware latch before the policy write; a stale latch (previous process
             // or an ineffective earlier clear) would override this mode like it did with Auto.
-            if (!ClearFirmwareMaxLatch($"performance mode '{modeName}'", releaseManualLevel))
+            if (!ClearFirmwareMaxLatch($"performance mode '{modeName}'"))
             {
                 _logging?.Error($"Performance mode '{modeName}': firmware Max latch is still set; keeping the previous fan mode");
                 return false;
@@ -1025,16 +1198,23 @@ namespace OmenCore.Hardware
                 // Real field report (board 8DCD): fans stuck at max after switching
                 // Performance Mode away while Max fans was active, only closing the app
                 // (which unconditionally resets EC/WMI on shutdown) released them.
-                if (_isMaxModeActive)
+                // The write is confirmed by readback where the board answers 0x26; until now
+                // its result was only logged. It is not the readback ladder: that one ends on
+                // the Default policy and would undo the policy written a moment ago.
+                if (_isMaxModeActive && !ReleaseMaxAfterPolicyWrite($"performance mode '{modeName}'"))
                 {
-                    if (_wmiBios.SetFanMax(false))
-                    {
-                        _logging?.Info("  Released Max fan latch before switching performance mode");
-                    }
-                    else
-                    {
-                        _logging?.Warn("  Failed to release Max fan latch while switching performance mode");
-                    }
+                    return false;
+                }
+
+                // A manual level left by Max is a floor under the new policy too. Release it
+                // once the policy is in place (the same order the Auto hand-off uses), and do
+                // not report the mode when the firmware refuses the release: the result of
+                // this write used to be discarded, so Quiet/Performance could be reported
+                // while the fans were still held at the old manual level.
+                if (releaseManualLevel && leftManualState && !ClearV1AutoModeFloor($"performance mode '{modeName}'"))
+                {
+                    _logging?.Error($"Performance mode '{modeName}': the manual fan floor could not be released; keeping the previous fan mode");
+                    return false;
                 }
 
                 _lastMode = fanMode;
@@ -1056,6 +1236,7 @@ namespace OmenCore.Hardware
                 }
                 
                 _logging?.Info($"✓ Performance mode set: {modeName} → {fanMode}");
+                BeginHandoffConfirmation(modeName, fanMode);
                 return true;
             }
 
@@ -1096,6 +1277,16 @@ namespace OmenCore.Hardware
             {
                 _logging?.Warn($"Failed to stop fan countdown extension while restoring auto control: {ex.Message}");
             }
+
+            lock (_firmwareWriteLock)
+            {
+                return RestoreAutoControlCore();
+            }
+        }
+
+        private bool RestoreAutoControlCore()
+        {
+            BeginFirmwareTransition();
 
             if (!IsAvailable)
             {
@@ -1179,6 +1370,7 @@ namespace OmenCore.Hardware
 
                     LogAutoHandoffReadback("restore auto control", levelBeforeHandoff, settleMs: 500);
                     _logging?.Info("✓ Restored automatic fan control");
+                    BeginHandoffConfirmation("Auto", HpWmiBios.FanMode.Default);
                     return true;
                 }
             }
@@ -1248,6 +1440,12 @@ namespace OmenCore.Hardware
                     {
                         _logging?.Info("  Step 3: SetFanLevel(20, 20) succeeded (V1 krpm hint)");
                     }
+                    else
+                    {
+                        // A hint, not the hand-off itself (Step 2 is): logged, because until now a
+                        // rejected write left no trace and the sequence read as fully successful.
+                        _logging?.Warn("  Step 3: SetFanLevel(20, 20) was rejected (V1 krpm hint) - the level the previous mode left behind stays until the BIOS reclaims it");
+                    }
 
                     floorClearOk = ClearV1AutoModeFloor("max-mode reset");
                 }
@@ -1277,6 +1475,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool ResetEcToDefaults()
         {
+            lock (_firmwareWriteLock)
+            {
+                return ResetEcToDefaultsCore();
+            }
+        }
+
+        private bool ResetEcToDefaultsCore()
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
             {
                 _logging?.Warn("Cannot reset EC: WMI BIOS not available");
@@ -1329,7 +1537,7 @@ namespace OmenCore.Hardware
 
                 // Step 7: confirm the firmware Max latch is gone, without writing the V1 zero
                 // level this reset deliberately avoids.
-                if (!ClearFirmwareMaxLatch("EC reset", releaseManualLevel: false))
+                if (!ClearFirmwareMaxLatch("EC reset"))
                 {
                     _logging?.Warn("EC reset: firmware Max latch is still set; fans may remain at maximum");
                 }
@@ -1366,6 +1574,16 @@ namespace OmenCore.Hardware
         /// </summary>
         public bool ApplyThrottlingMitigation()
         {
+            lock (_firmwareWriteLock)
+            {
+                return ApplyThrottlingMitigationCore();
+            }
+        }
+
+        private bool ApplyThrottlingMitigationCore()
+        {
+            BeginFirmwareTransition();
+
             _logging?.Info("Attempting throttling mitigation via WMI Performance mode...");
             
             try
@@ -1689,6 +1907,7 @@ namespace OmenCore.Hardware
         {
             const int attempts = 5;
             const int delayMs = 1000; // 1 second between checks — fans need 3-5 seconds to spin up
+            var levelTrail = new List<int>(attempts);
 
             for (int attempt = 1; attempt <= attempts; attempt++)
             {
@@ -1723,12 +1942,27 @@ namespace OmenCore.Hardware
                         if (fanLevel.HasValue)
                         {
                             int maxLevel = Math.Max(fanLevel.Value.fan1, fanLevel.Value.fan2);
+                            levelTrail.Add(maxLevel);
                             _logging?.Debug($"[VerifyMax] Attempt {attempt}/{attempts}: Fan level - CPU={fanLevel.Value.fan1}, GPU={fanLevel.Value.fan2}");
                             
                             // Level 40+ indicates significant spin-up (works for both 0-55 and 0-100 ranges)
-                            if (maxLevel >= 40)
+                            if (maxLevel >= MaxVerifiedLevel)
                             {
                                 _logging?.Info($"[VerifyMax] ✓ Verified via level: {maxLevel}");
+                                return true;
+                            }
+
+                            // A slew-limited board never reaches that floor inside this window
+                            // although Max is working: the 8F1C level register climbs about
+                            // 2.5-3 levels per second under SetFanMax (37 at 7 s, 47 at 11 s,
+                            // 50 at 15 s in the 2026-11-27 field log), so every Max took the
+                            // "Failed after 5 attempts" path and then stacked the level-ceiling
+                            // fallback (100/100 on a 0-55 scale) on a Max that was already
+                            // engaging. A steady climb across the window counts as verified; a
+                            // flat readback keeps the fallback (Max accepted but ignored).
+                            if (IsRampingTowardMax(levelTrail))
+                            {
+                                _logging?.Info($"[VerifyMax] ✓ Fan level ramping ({string.Join(" → ", levelTrail)} over {attempt} attempts); Max accepted on this slew-limited board");
                                 return true;
                             }
                         }
@@ -1901,6 +2135,14 @@ namespace OmenCore.Hardware
             {
                 return;
             }
+
+            if (!Monitor.TryEnter(_firmwareWriteLock))
+            {
+                // A user transition owns the firmware right now and its outcome supersedes
+                // this tick; re-asserting into the middle of it is what this lock prevents.
+                Interlocked.Exchange(ref _countdownCallbackActive, 0);
+                return;
+            }
             
             try
             {
@@ -2066,6 +2308,7 @@ namespace OmenCore.Hardware
             }
             finally
             {
+                Monitor.Exit(_firmwareWriteLock);
                 Interlocked.Exchange(ref _countdownCallbackActive, 0);
             }
         }
@@ -2233,56 +2476,65 @@ namespace OmenCore.Hardware
         }
 
         /// <summary>
+        /// Every write sequence through this controller starts here. It supersedes the
+        /// post-hand-off watch of an earlier transition at once, so that watch can neither
+        /// report against a newer selection nor re-assert a release in the middle of one.
+        /// </summary>
+        private void BeginFirmwareTransition()
+        {
+            Interlocked.Increment(ref _handoffVersion);
+            _handoffConfirmation?.Cancel();
+        }
+
+        /// <summary>
         /// Clears the firmware Max latch and confirms it with the WMI readback (0x26).
         ///
-        /// A single SetFanMax(false) is not always enough on V1 firmware: the 5.0.3 8F1C log
-        /// shows the command accepted ("Fan max mode: disabled") while the fans stayed at their
-        /// maximum level, and every later mode/level write was overridden. The old code trusted
-        /// the command and never read the flag back. This escalates through the two sequences
+        /// The owner of the 8F1C board reported the fans staying at maximum after Max → Auto
+        /// (5.0.3, December 2026). The log shows every command accepted and no readback was
+        /// ever taken, so a latch that survives <c>SetFanMax(false)</c> is one candidate
+        /// cause, not an established one; what this adds is the proof that was missing.
+        ///
+        /// Only a flag that positively reads <em>set</em> is escalated, through the sequences
         /// the firmware has been seen to accept (plain clear, Default+clear, a
-        /// Performance->clear->Default round trip) and only fails when the flag was known-set
-        /// before and still reads set afterwards - an unreadable flag is not a failure.
+        /// Performance→clear→Default round trip), and only such a latch can fail. A flag that
+        /// is unreadable (0x26 not answered) gets the documented clear once when the caller's
+        /// state says Max was held, and nothing more: there is nothing to confirm and no reason
+        /// to send the extra policy writes. The manual level is released by the callers once
+        /// the target policy is written, so its result is never swallowed in here.
         /// </summary>
-        private bool ClearFirmwareMaxLatch(string context, bool releaseManualLevel = true)
+        /// <param name="context">Logged with every step.</param>
+        /// <param name="forceClear">
+        /// The caller's own state says this controller set Max. The clear is then sent even
+        /// when the flag is unreadable (null); only a flag that positively reads clear skips it.
+        /// </param>
+        private bool ClearFirmwareMaxLatch(string context, bool forceClear = false)
         {
-            bool? ReadFlag()
-            {
-                try { return _wmiBios.GetFanMax(); }
-                catch { return null; }
-            }
-
             static string Show(bool? value) => value.HasValue ? (value.Value ? "set" : "clear") : "n/a";
 
-            // After the latch is gone, release the manual level too; otherwise a level left
-            // over from Max keeps acting as a floor for Quiet/Performance just like Auto.
-            // ClearV1AutoModeFloor keeps the V2 percentage-scale and conservative guards.
-            void ClearLevel()
+            var before = ReadMaxFlag();
+            if (before == false || (before == null && !forceClear))
             {
-                if (releaseManualLevel)
-                {
-                    ClearV1AutoModeFloor(context);
-                }
-            }
-
-            var before = ReadFlag();
-            if (before != true)
-            {
-                // false = already clear; null = this firmware does not answer 0x26. In both
-                // cases do NOT send the slow SetFanMax(false) no-op (the 8E41 stall the reset
-                // path deliberately avoids); still release a stale level where the profile allows.
+                // false = already clear; null without forceClear = this firmware does not
+                // answer 0x26 and nothing says Max is held. In both cases do NOT send the slow
+                // SetFanMax(false) no-op (the 8E41 stall the reset path deliberately avoids).
                 _logging?.Debug($"Firmware Max latch {(before == false ? "already clear" : "unavailable (0x26 not answered)")} ({context}); no Max write sent");
-                ClearLevel();
                 return true;
             }
 
             // Attempt 1: the documented clear.
             _wmiBios.SetFanMax(false);
             System.Threading.Thread.Sleep(150);
-            var after = ReadFlag();
-            if (after == false)
+            var after = ReadMaxFlag();
+            if (after != true)
             {
-                _logging?.Info($"✓ Firmware Max latch cleared ({context}): {Show(before)} -> clear");
-                ClearLevel();
+                if (after == false)
+                {
+                    _logging?.Info($"✓ Firmware Max latch cleared ({context}): {Show(before)} -> clear");
+                }
+                else
+                {
+                    _logging?.Info($"Firmware Max flag is unreadable (0x26 not answered); the Max clear was sent once for {context} and cannot be confirmed by readback");
+                }
                 return true;
             }
 
@@ -2292,11 +2544,10 @@ namespace OmenCore.Hardware
             System.Threading.Thread.Sleep(80);
             _wmiBios.SetFanMax(false);
             System.Threading.Thread.Sleep(150);
-            after = ReadFlag();
+            after = ReadMaxFlag();
             if (after == false)
             {
                 _logging?.Info($"✓ Firmware Max latch cleared on the second attempt ({context}): {Show(before)} -> clear");
-                ClearLevel();
                 return true;
             }
 
@@ -2308,20 +2559,246 @@ namespace OmenCore.Hardware
             System.Threading.Thread.Sleep(120);
             _wmiBios.SetFanMode(HpWmiBios.FanMode.Default);
             System.Threading.Thread.Sleep(150);
-            after = ReadFlag();
+            after = ReadMaxFlag();
             if (after == false)
             {
                 _logging?.Info($"✓ Firmware Max latch cleared via thermal-policy round trip ({context}): {Show(before)} -> clear");
-                ClearLevel();
                 return true;
             }
 
+            // Reached only with a flag that read set before the first clear: it has now survived
+            // all three sequences (or stopped answering), which is no proof that it cleared.
             _logging?.Warn($"Firmware Max latch did not clear ({context}): before={Show(before)}, after={Show(after)}; " +
-                           "fan mode/level writes will be overridden until it does");
+                           "the fans may stay at the Max speed until it does");
+            return false;
+        }
 
-            // Only a latch that was known-set before and is still set afterwards is a failure.
-            // An unreadable flag (null) is not evidence of either state.
-            return before != true;
+        /// <summary>
+        /// Firmware Max flag (WMI 0x26); null when the board does not answer or the call fails.
+        /// </summary>
+        private bool? ReadMaxFlag()
+        {
+            try { return _wmiBios.GetFanMax(); }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// The Max release for a policy that was written a moment ago (the tray Quiet/Balanced
+        /// path from Max). Unlike <see cref="ClearFirmwareMaxLatch"/> it never escalates: the
+        /// ladder ends on the Default policy and would undo the policy just written. A latch
+        /// that reads set again gets one plain clear, and one that still reads set afterwards is
+        /// reported, because it overrides that policy. A flag the board does not answer gets
+        /// the clear once, as it always did here.
+        /// </summary>
+        private bool ReleaseMaxAfterPolicyWrite(string context)
+        {
+            var before = ReadMaxFlag();
+            if (before == false)
+            {
+                _logging?.Debug($"Firmware Max latch already clear after the policy write ({context}); no Max write sent");
+                return true;
+            }
+
+            _wmiBios.SetFanMax(false);
+            System.Threading.Thread.Sleep(150);
+            var after = ReadMaxFlag();
+            if (after == true)
+            {
+                _logging?.Error($"Firmware Max latch is still set after the policy write ({context}): it overrides the policy, so the previous fan mode is kept");
+                return false;
+            }
+
+            _logging?.Info(before == true
+                ? $"✓ Firmware Max latch cleared again after the policy write ({context}): set -> clear"
+                : $"Firmware Max flag is unreadable (0x26 not answered); the Max clear was sent once after the policy write ({context}) and cannot be confirmed by readback");
+            return true;
+        }
+
+        /// <summary>
+        /// Releases the firmware Max latch before a manual level below 100% is written (curve
+        /// tick, slider, thermal-protection floor). When this controller holds Max the clear is
+        /// sent even if the flag is unreadable; otherwise the flag alone decides, so a steady
+        /// curve tick still sends no Max write. Returns false when a known-set latch survives.
+        /// </summary>
+        private bool ReleaseMaxForManualLevel(string context) =>
+            ClearFirmwareMaxLatch(context, forceClear: _isMaxModeActive);
+
+        /// <summary>
+        /// True when the level readback has been climbing steadily toward Max: at least
+        /// <see cref="MaxRampMinSamples"/> samples, a total rise of at least
+        /// <see cref="MaxRampMinRise"/> levels and no more than one non-increasing step.
+        /// </summary>
+        internal static bool IsRampingTowardMax(IReadOnlyList<int> trail)
+        {
+            if (trail == null || trail.Count < MaxRampMinSamples)
+            {
+                return false;
+            }
+
+            if (trail[trail.Count - 1] - trail[0] < MaxRampMinRise)
+            {
+                return false;
+            }
+
+            var nonIncreasing = 0;
+            for (int i = 1; i < trail.Count; i++)
+            {
+                if (trail[i] <= trail[i - 1])
+                {
+                    nonIncreasing++;
+                }
+            }
+
+            return nonIncreasing <= 1;
+        }
+
+        /// <summary>
+        /// Watches a hand-off that gave the BIOS back control (Auto, or a Quiet/Default policy
+        /// without a curve) while the fans were still being commanded at the maximum level, on
+        /// the boards where the level readback is the level the firmware commands now (see
+        /// <see cref="ModelCapabilities.ConfirmFanHandoffByLevelReadback"/>). Every command can
+        /// be accepted and the fans can still stay at maximum: a Max latch that did not really
+        /// clear, a level another tool keeps writing. The level leaving the maximum is the only
+        /// evidence of a real release, and the board needs a few seconds for it (field log
+        /// 2026-12-04 04:46: still 43 four seconds after an accepted Auto hand-off).
+        ///
+        /// "Still at maximum" on its own is not a failure: at 71-95 °C the BIOS auto curve runs
+        /// these fans near maximum by itself. The release is therefore only re-asserted, and
+        /// only then reported, while the machine is cool (<see cref="HandoffCoolTempC"/>).
+        /// Runs off the caller's thread; any later write through this controller cancels it, and
+        /// so does a direct write it is told about (<see cref="NoteExternalManualOverride"/>).
+        /// While another writer holds a fan write lease it ends at its next sample
+        /// (<see cref="HandoffWatchSuspended"/>).
+        /// </summary>
+        /// <param name="context">Logged with every decision.</param>
+        /// <param name="targetMode">Policy to re-assert. Anything but Default/Cool is not watched: a Performance policy or a curve may command maximum on purpose.</param>
+        /// <param name="hasCurve">The selection carries a fan curve that owns the level.</param>
+        private void BeginHandoffConfirmation(string context, HpWmiBios.FanMode targetMode, bool hasCurve = false)
+        {
+            if (!_confirmHandoffByLevel || _disposed || hasCurve ||
+                (targetMode != HpWmiBios.FanMode.Default && targetMode != HpWmiBios.FanMode.Cool))
+            {
+                return;
+            }
+
+            // Only a hand-off that starts at the maximum level has anything to confirm.
+            var start = ReadFanLevelSnapshot();
+            if (!start.HasValue)
+            {
+                return;
+            }
+
+            var startLevel = Math.Max(start.Value.fan1, start.Value.fan2);
+            if (startLevel < HandoffStillAtMaxLevel)
+            {
+                _logging?.Debug($"Hand-off ({context}): fan level {startLevel} is below the maximum; nothing to confirm");
+                return;
+            }
+
+            var version = Volatile.Read(ref _handoffVersion);
+            _handoffConfirmation?.Cancel();
+            var cts = new CancellationTokenSource();
+            _handoffConfirmation = cts;
+            var delay = HandoffConfirmationDelay ?? Task.Delay;
+            var interval = HandoffConfirmationIntervalMs;
+            var maxSamples = HandoffConfirmationMaxSamples;
+            var requestedMode = targetMode == HpWmiBios.FanMode.Cool ? "Quiet" : "Auto";
+
+            PendingHandoffConfirmation = Task.Run(async () =>
+            {
+                var trail = new List<int>();
+                var coolAtMax = 0;
+                var reasserted = false;
+                try
+                {
+                    for (var sample = 1; sample <= maxSamples; sample++)
+                    {
+                        await delay(interval, cts.Token);
+                        if (Superseded())
+                        {
+                            return;
+                        }
+
+                        if (HandoffWatchSuspended())
+                        {
+                            _logging?.Debug($"Hand-off watch ({context}): another writer holds the fans now; nothing left to confirm");
+                            return;
+                        }
+
+                        var level = ReadFanLevelSnapshot();
+                        if (!level.HasValue)
+                        {
+                            _logging?.Debug($"Hand-off watch ({context}): level readback unavailable; nothing left to confirm");
+                            return;
+                        }
+
+                        var current = Math.Max(level.Value.fan1, level.Value.fan2);
+                        trail.Add(current);
+                        if (current < HandoffStillAtMaxLevel)
+                        {
+                            _logging?.Info(reasserted
+                                ? $"Hand-off confirmed after the re-asserted release ({context}): fan level {FormatTrail(trail)} - left the maximum at sample {trail.Count}"
+                                : $"Hand-off confirmed ({context}): fan level {FormatTrail(trail)} - left the maximum at sample {trail.Count}");
+                            return;
+                        }
+
+                        // Hot, or temperature unknown: the BIOS may be running the fans at maximum
+                        // on purpose. Keep watching, say nothing.
+                        var temperature = HandoffTemperatureProvider?.Invoke() ?? -1;
+                        coolAtMax = temperature >= 0 && temperature < HandoffCoolTempC ? coolAtMax + 1 : 0;
+                        if (coolAtMax < HandoffConfirmSamples)
+                        {
+                            continue;
+                        }
+
+                        coolAtMax = 0;
+                        if (reasserted)
+                        {
+                            _logging?.Error($"Hand-off NOT confirmed ({context}): fan level {FormatTrail(trail)} with the machine at {temperature:F0}°C, also after the re-asserted release");
+                            HandoffUnconfirmed?.Invoke(requestedMode, current);
+                            return;
+                        }
+
+                        reasserted = true;
+                        _logging?.Warn($"Fans still at the maximum level ({current}) with the machine at {temperature:F0}°C after the switch to {context} - asserting the release once more");
+                        lock (_firmwareWriteLock)
+                        {
+                            if (Superseded())
+                            {
+                                return;
+                            }
+
+                            _wmiBios.SetFanMax(false);
+                            System.Threading.Thread.Sleep(120);
+                            _wmiBios.SetFanMode(targetMode);
+                            if (targetMode == HpWmiBios.FanMode.Default && _maxFanLevel < 100 && !_skipV1LevelHint)
+                            {
+                                // The same transition hint the Auto hand-off sends (ResetFromMaxMode, step 3).
+                                System.Threading.Thread.Sleep(80);
+                                _wmiBios.SetFanLevel(20, 20);
+                            }
+                        }
+                    }
+
+                    _logging?.Info($"Hand-off watch ({context}) ended after {maxSamples} sample(s) without the fans leaving the maximum: fan level {FormatTrail(trail)}. The machine stayed at or above {HandoffCoolTempC:F0}°C, so the BIOS may be running them there.");
+                }
+                catch (OperationCanceledException)
+                {
+                    // A newer write or Dispose superseded this watch.
+                }
+                catch (Exception ex)
+                {
+                    _logging?.Warn($"Hand-off watch ({context}) failed: {ex.Message}");
+                }
+
+                bool Superseded() =>
+                    _disposed || version != Volatile.Read(ref _handoffVersion) || cts.IsCancellationRequested;
+
+                static string FormatTrail(List<int> levels) =>
+                    levels.Count == 0
+                        ? "n/a"
+                        : string.Join(" → ", levels.Count <= 12 ? levels : levels.Take(levels.Count - 12));
+            });
         }
 
         /// <summary>
@@ -2510,6 +2987,16 @@ namespace OmenCore.Hardware
         /// <returns>True if commands appear effective, false if they seem to have no effect</returns>
         public bool TestCommandEffectiveness()
         {
+            lock (_firmwareWriteLock)
+            {
+                return TestCommandEffectivenessCore();
+            }
+        }
+
+        private bool TestCommandEffectivenessCore()
+        {
+            BeginFirmwareTransition();
+
             if (!IsAvailable)
                 return false;
                 
@@ -2716,6 +3203,7 @@ namespace OmenCore.Hardware
             if (!_disposed)
             {
                 StopCountdownExtension();
+                _handoffConfirmation?.Cancel();
                 // Don't restore auto control on exit - preserve user's fan settings
                 // This prevents fans ramping up when user closes app while in Quiet mode
                 _wmiBios.Dispose();

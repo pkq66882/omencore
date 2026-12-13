@@ -151,6 +151,37 @@ namespace OmenCore.Utils
             return error;
         }
 
+        /// <summary>
+        /// Fan speed as the UI shows it next to a fan. A board without a tachometer answers with
+        /// the commanded level times 100 (8F1C: "2000" at level 20, 2026-11-27 20:54:08), which
+        /// reads exactly like a measurement, so an estimate is labelled as one. The Core text
+        /// ("<see cref="FanTelemetry.DisplayRpmText"/>") is English and is not shown any more.
+        /// </summary>
+        public static string FanRpmText(FanTelemetry? fan)
+        {
+            if (fan == null) return string.Empty;
+            if (fan.RpmState == TelemetryDataState.Unavailable) return Strings.DB2_RpmUnavailable;
+            return fan.RpmSource == RpmSource.Estimated
+                ? string.Format(Strings.FanRpm_EstimatedFormat, fan.SpeedRpm)
+                : fan.SpeedRpm.ToString(CultureInfo.CurrentCulture) + " RPM";
+        }
+
+        /// <summary>The unit line under a fan speed figure: "RPM", or "RPM (estimated)" where the figure is one.</summary>
+        public static string FanRpmCaption(bool estimated) => estimated ? Strings.FanRpm_EstimatedCaption : "RPM";
+
+        /// <summary>The tray tooltip's fan line; the estimate wording when either speed is one.</summary>
+        public static string TrayFanLine(int fan1Rpm, int fan2Rpm, bool estimated)
+        {
+            if (fan2Rpm > 0)
+            {
+                return string.Format(estimated ? Strings.TrayIcon_FanRpmDualEstimated : Strings.TrayIcon_FanRpmDual, fan1Rpm, fan2Rpm);
+            }
+
+            return fan1Rpm > 0
+                ? string.Format(estimated ? Strings.TrayIcon_FanRpmSingleEstimated : Strings.TrayIcon_FanRpmSingle, fan1Rpm)
+                : Strings.TrayIcon_FanNone;
+        }
+
         /// <summary>Localized automation trigger name.</summary>
         public static string AutomationTrigger(object? value) => value?.ToString() switch
         {
@@ -743,6 +774,15 @@ namespace OmenCore.Utils
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
             => DisplayNames.Fx(value);
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => throw new NotSupportedException();
+    }
+    /// <summary>Fan speed text for a <see cref="FanTelemetry"/> row; labels an estimate as one.</summary>
+    public class FanRpmTextDisplayConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+            => DisplayNames.FanRpmText(value as FanTelemetry);
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
             => throw new NotSupportedException();
