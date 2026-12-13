@@ -403,8 +403,8 @@ namespace OmenCore.Views
                 return;
             }
 
-            var targetLabel = $"D{_activeDisplayTargetIndex + 1}";
-            RefreshRateText.Text = currentRate > 0 ? $"{targetLabel}{Environment.NewLine}{currentRate}Hz" : $"{targetLabel} —";
+            var targetLabel = _displayTargets.Count > 1 ? $"D{_activeDisplayTargetIndex + 1} " : string.Empty;
+            RefreshRateText.Text = currentRate > 0 ? $"{targetLabel}{currentRate}Hz" : $"{targetLabel}{Strings.Common_NotAvailable}";
             RefreshRateBtn.ToolTip = string.Format(Strings.QuickPopup_ToggleRefreshRateFormat, target.FriendlyName);
         }
 

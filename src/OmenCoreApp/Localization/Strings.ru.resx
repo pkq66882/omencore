@@ -4844,7 +4844,25 @@
     <value>В этом сеансе синхронизация не выполнялась.</value>
   </data>
   <data name="LightingViewModel_OpenRgbNotDetected" xml:space="preserve">
-    <value>Сервер OpenRGB не обнаружен</value>
+    <value>Сервер OpenRGB не обнаружен (localhost:6742)</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbNotConnected" xml:space="preserve">
+    <value>OpenRGB не подключён</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbDeviceCountFormat" xml:space="preserve">
+    <value>Подключено устройств: {0}</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbServerNoDevices" xml:space="preserve">
+    <value>Сервер подключён (устройств: 0)</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevices" xml:space="preserve">
+    <value>Найти устройства</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesToolTip" xml:space="preserve">
+    <value>Поиск устройств, подключённых к серверу OpenRGB SDK (localhost:6742)</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesAutomationName" xml:space="preserve">
+    <value>Поиск устройств OpenRGB</value>
   </data>
   <data name="LightingViewModel_RazerNotDetected" xml:space="preserve">
     <value>Razer Synapse не обнаружен</value>

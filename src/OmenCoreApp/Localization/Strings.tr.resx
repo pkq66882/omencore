@@ -4844,7 +4844,25 @@
     <value>Bu oturumda eşitleme çalıştırılmadı.</value>
   </data>
   <data name="LightingViewModel_OpenRgbNotDetected" xml:space="preserve">
-    <value>OpenRGB sunucusu algılanmadı</value>
+    <value>OpenRGB sunucusu algılanmadı (localhost:6742)</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbNotConnected" xml:space="preserve">
+    <value>OpenRGB bağlı değil</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbDeviceCountFormat" xml:space="preserve">
+    <value>{0} cihaz bağlı</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbServerNoDevices" xml:space="preserve">
+    <value>Sunucu bağlı (0 cihaz)</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevices" xml:space="preserve">
+    <value>Cihazları Tara</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesToolTip" xml:space="preserve">
+    <value>OpenRGB SDK sunucusuna (localhost:6742) bağlı cihazları tara</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesAutomationName" xml:space="preserve">
+    <value>OpenRGB cihazlarını tara</value>
   </data>
   <data name="LightingViewModel_RazerNotDetected" xml:space="preserve">
     <value>Razer Synapse algılanmadı</value>

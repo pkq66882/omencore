@@ -450,6 +450,19 @@ namespace OmenCore.ViewModels
             }
         }
 
+        public System.Windows.Media.SolidColorBrush OpenRgbStatusBrush => StatusToBrush(GetProviderStatus("openrgb"));
+        public string OpenRgbStatusDetail
+        {
+            get
+            {
+                var d = _rgbManager?.GetProvider("openrgb")?.StatusDetail ?? Strings.LightingViewModel_OpenRgbNotConnected;
+                if (d == "OpenRGB not connected") return Strings.LightingViewModel_OpenRgbNotConnected;
+                return d;
+            }
+        }
+        public bool IsOpenRgbEnabled => true;
+        public bool HasNoOpenRgbDevices => !HasOpenRgbDevices;
+
         /// <summary>
         /// Human-readable summary of which RGB backends are currently in control.
         /// Shows HP keyboard backend + each connected peripheral provider.
@@ -696,9 +709,11 @@ namespace OmenCore.ViewModels
         // OpenRGB properties
         public bool HasOpenRgbDevices => _openRgbProvider?.IsAvailable ?? false;
         public int OpenRgbDeviceCount => _openRgbProvider?.DeviceCount ?? 0;
-        public string OpenRgbStatusText => HasOpenRgbDevices 
-            ? $"{OpenRgbDeviceCount} device(s) via OpenRGB" 
-            : Strings.LightingViewModel_OpenRgbNotDetected;
+        public string OpenRgbStatusText => HasOpenRgbDevices
+            ? string.Format(Strings.LightingViewModel_OpenRgbDeviceCountFormat, OpenRgbDeviceCount)
+            : (_openRgbProvider?.IsConnected == true
+                ? Strings.LightingViewModel_OpenRgbServerNoDevices
+                : Strings.LightingViewModel_OpenRgbNotDetected);
         public System.Collections.Generic.IReadOnlyList<OmenCore.Services.Rgb.OpenRgbDevice> OpenRgbDevices => 
             _openRgbProvider?.Devices ?? new System.Collections.Generic.List<OmenCore.Services.Rgb.OpenRgbDevice>();
         
@@ -1442,6 +1457,7 @@ namespace OmenCore.ViewModels
         public ICommand ApplyRazerSpectrumCommand { get; }
         
         // OpenRGB Commands
+        public ICommand DiscoverOpenRgbDevicesCommand { get; }
         public ICommand ApplyOpenRgbColorCommand { get; }
         
         // 4-Zone Keyboard Commands
@@ -1548,6 +1564,9 @@ namespace OmenCore.ViewModels
             
             // OpenRGB Commands
             ApplyOpenRgbColorCommand = new AsyncRelayCommand(async param => await ApplyOpenRgbColorAsync(param as string));
+            // Discovery runs only from the Scan button (plus the provider's lazy init), so users
+            // without OpenRGB don't pay for a localhost:6742 connect each time this page is built.
+            DiscoverOpenRgbDevicesCommand = new AsyncRelayCommand(async _ => await DiscoverOpenRgbDevicesAsync());
             
             // 4-Zone Keyboard Commands
             ApplyKeyboardColorsCommand = new AsyncRelayCommand(async _ => await ApplyKeyboardColorsAsync());
@@ -1821,9 +1840,12 @@ namespace OmenCore.ViewModels
             OnPropertyChanged(nameof(LogitechStatusDetail));
             OnPropertyChanged(nameof(RazerStatusBrush));
             OnPropertyChanged(nameof(RazerStatusDetail));
+            OnPropertyChanged(nameof(OpenRgbStatusBrush));
+            OnPropertyChanged(nameof(OpenRgbStatusDetail));
             OnPropertyChanged(nameof(OpenRgbStatusText));
             OnPropertyChanged(nameof(OpenRgbDeviceCount));
             OnPropertyChanged(nameof(HasOpenRgbDevices));
+            OnPropertyChanged(nameof(HasNoOpenRgbDevices));
             OnPropertyChanged(nameof(RgbOwnershipSummary));
             OnPropertyChanged(nameof(RgbOwnershipVisualState));
             OnPropertyChanged(nameof(RgbOwnershipVisualLabel));
@@ -1979,6 +2001,47 @@ namespace OmenCore.ViewModels
                     _logging.Error($"Failed to apply OpenRGB color: {ex.Message}");
                 }
             }, Strings.Lighting_StatusApplyingOpenRgbColor);
+        }
+
+        private async Task DiscoverOpenRgbDevicesAsync()
+        {
+            if (_openRgbProvider != null)
+            {
+                try
+                {
+                    await _openRgbProvider.InitializeAsync();
+                    var dispatcher = Application.Current?.Dispatcher;
+                    if (dispatcher != null && !dispatcher.CheckAccess())
+                    {
+                        _ = dispatcher.BeginInvoke((Action)(() =>
+                        {
+                            RefreshRgbStatus();
+                            OnPropertyChanged(nameof(OpenRgbDevices));
+                            OnPropertyChanged(nameof(HasOpenRgbDevices));
+                            OnPropertyChanged(nameof(HasNoOpenRgbDevices));
+                            OnPropertyChanged(nameof(OpenRgbDeviceCount));
+                            OnPropertyChanged(nameof(OpenRgbStatusText));
+                            OnPropertyChanged(nameof(OpenRgbStatusBrush));
+                            OnPropertyChanged(nameof(OpenRgbStatusDetail));
+                        }));
+                    }
+                    else
+                    {
+                        RefreshRgbStatus();
+                        OnPropertyChanged(nameof(OpenRgbDevices));
+                        OnPropertyChanged(nameof(HasOpenRgbDevices));
+                        OnPropertyChanged(nameof(HasNoOpenRgbDevices));
+                        OnPropertyChanged(nameof(OpenRgbDeviceCount));
+                        OnPropertyChanged(nameof(OpenRgbStatusText));
+                        OnPropertyChanged(nameof(OpenRgbStatusBrush));
+                        OnPropertyChanged(nameof(OpenRgbStatusDetail));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logging?.Debug($"[LightingViewModel] OpenRGB discovery failed: {ex.Message}");
+                }
+            }
         }
 
         #endregion

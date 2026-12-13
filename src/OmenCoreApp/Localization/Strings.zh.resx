@@ -4844,7 +4844,25 @@
     <value>本次会话尚未运行同步。</value>
   </data>
   <data name="LightingViewModel_OpenRgbNotDetected" xml:space="preserve">
-    <value>未检测到 OpenRGB 服务器</value>
+    <value>未检测到 OpenRGB 服务器（localhost:6742）</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbNotConnected" xml:space="preserve">
+    <value>OpenRGB 未连接</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbDeviceCountFormat" xml:space="preserve">
+    <value>已连接 {0} 个设备</value>
+  </data>
+  <data name="LightingViewModel_OpenRgbServerNoDevices" xml:space="preserve">
+    <value>服务器已连接（0 个设备）</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevices" xml:space="preserve">
+    <value>扫描设备</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesToolTip" xml:space="preserve">
+    <value>扫描已连接到 OpenRGB SDK 服务器（localhost:6742）的设备</value>
+  </data>
+  <data name="LightingView_ScanOpenRgbDevicesAutomationName" xml:space="preserve">
+    <value>扫描 OpenRGB 设备</value>
   </data>
   <data name="LightingViewModel_RazerNotDetected" xml:space="preserve">
     <value>未检测到雷蛇 Synapse</value>

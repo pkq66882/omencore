@@ -1830,6 +1830,12 @@ namespace OmenCore.Localization
     public static string LightingViewModel_NoSurfaceObservation => Get(nameof(LightingViewModel_NoSurfaceObservation));
     public static string LightingViewModel_NoSyncSession => Get(nameof(LightingViewModel_NoSyncSession));
     public static string LightingViewModel_OpenRgbNotDetected => Get(nameof(LightingViewModel_OpenRgbNotDetected));
+    public static string LightingViewModel_OpenRgbNotConnected => Get(nameof(LightingViewModel_OpenRgbNotConnected));
+    public static string LightingViewModel_OpenRgbDeviceCountFormat => Get(nameof(LightingViewModel_OpenRgbDeviceCountFormat));
+    public static string LightingViewModel_OpenRgbServerNoDevices => Get(nameof(LightingViewModel_OpenRgbServerNoDevices));
+    public static string LightingView_ScanOpenRgbDevices => Get(nameof(LightingView_ScanOpenRgbDevices));
+    public static string LightingView_ScanOpenRgbDevicesToolTip => Get(nameof(LightingView_ScanOpenRgbDevicesToolTip));
+    public static string LightingView_ScanOpenRgbDevicesAutomationName => Get(nameof(LightingView_ScanOpenRgbDevicesAutomationName));
     public static string LightingViewModel_RazerNotDetected => Get(nameof(LightingViewModel_RazerNotDetected));
     public static string LightingViewModel_ReadyToRestore => Get(nameof(LightingViewModel_ReadyToRestore));
     public static string LightingViewModel_ReadyToSync => Get(nameof(LightingViewModel_ReadyToSync));
