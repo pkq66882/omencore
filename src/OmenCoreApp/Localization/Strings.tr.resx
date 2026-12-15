@@ -4139,7 +4139,7 @@
     <value>AMD CPU güç limitlerini uygula</value>
   </data>
   <data name="TuningView_RestoreTheAmdCpuPowerLimitsToThisModelSSto" xml:space="preserve">
-    <value>AMD CPU güç limitlerini bu modelin stok değerlerine geri yükle.</value>
+    <value>Kayıtlı AMD CPU güç limitlerini unut, böylece yeniden uygulanmasınlar. Yeniden başlatmadan sonra ürün yazılımının kendi limitleri geri gelir.</value>
   </data>
   <data name="TuningView_ResetAmdCpuPowerLimitsToDefaults" xml:space="preserve">
     <value>AMD CPU güç limitlerini varsayılanlara sıfırla</value>

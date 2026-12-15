@@ -4139,7 +4139,7 @@
     <value>应用 AMD CPU 功耗限制</value>
   </data>
   <data name="TuningView_RestoreTheAmdCpuPowerLimitsToThisModelSSto" xml:space="preserve">
-    <value>将 AMD CPU 功耗限制恢复到此机型的出厂值。</value>
+    <value>忘记已保存的 AMD CPU 功耗限制，使其不再自动重新应用。重启后恢复为固件自身的限制。</value>
   </data>
   <data name="TuningView_ResetAmdCpuPowerLimitsToDefaults" xml:space="preserve">
     <value>重置 AMD CPU 功耗限制为默认</value>

@@ -4136,7 +4136,7 @@
     <value>Применить лимиты AMD CPU</value>
   </data>
   <data name="TuningView_RestoreTheAmdCpuPowerLimitsToThisModelSSto" xml:space="preserve">
-    <value>Восстановить лимиты AMD CPU к заводским значениям этой модели.</value>
+    <value>Забыть сохранённые лимиты AMD CPU, чтобы они не применялись снова. После перезапуска вернутся лимиты самой прошивки.</value>
   </data>
   <data name="TuningView_ResetAmdCpuPowerLimitsToDefaults" xml:space="preserve">
     <value>Сбросить лимиты AMD CPU к значениям по умолчанию</value>

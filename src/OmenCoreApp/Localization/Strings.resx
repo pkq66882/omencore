@@ -4146,7 +4146,7 @@
     <value>Apply AMD CPU power limits</value>
   </data>
   <data name="TuningView_RestoreTheAmdCpuPowerLimitsToThisModelSSto" xml:space="preserve">
-    <value>Restore the AMD CPU power limits to this model's stock values.</value>
+    <value>Forget the saved AMD CPU power limits so they are not reapplied. The firmware's own limits return after a restart.</value>
   </data>
   <data name="TuningView_ResetAmdCpuPowerLimitsToDefaults" xml:space="preserve">
     <value>Reset AMD CPU power limits to defaults</value>
