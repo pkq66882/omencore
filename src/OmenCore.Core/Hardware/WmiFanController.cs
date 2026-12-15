@@ -2040,8 +2040,11 @@ namespace OmenCore.Hardware
                     _logging?.Warn($"[VerifyMax] Error: {ex.Message}");
                 }
 
-                if (stopWhenNoReadback && !gotReadback)
+                if (stopWhenNoReadback && !gotReadback && attempt >= 2)
                 {
+                    // Two attempts in a row answered neither readback: this board has nothing
+                    // to verify against (one unanswered read can be a transient failure, so
+                    // the first attempt always gets a second chance).
                     break;
                 }
 

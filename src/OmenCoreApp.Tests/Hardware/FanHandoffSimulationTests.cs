@@ -231,6 +231,20 @@ namespace OmenCoreApp.Tests.Hardware
         }
 
         [Fact]
+        public void SetMaxFanSpeed_RetriesASingleMissingReadback()
+        {
+            // One unanswered read is not "no readback on this board": the verify asks again (the
+            // same one-second spacing as its normal attempts) and then confirms Max from the
+            // climb, instead of skipping verification on a transient failure.
+            var firmware = new SimulatedOmen16Am2 { LevelReadbackNullsToAnswer = 1 };
+            using var controller = CreateController(firmware);
+
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            firmware.LevelReadCalls.Should().BeGreaterThanOrEqualTo(4,
+                "after the missing reading the climb was tracked over further probes and verified");
+        }
+
+        [Fact]
         public void CustomCurveFromMax_ReleasesTheLatchFirst()
         {
             // A linked performance curve arrives through ApplyCustomCurve; it used to write the
@@ -993,6 +1007,9 @@ namespace OmenCoreApp.Tests.Hardware
         /// <summary>The board answers GetFanLevel; false models one that gives no fan readback at all.</summary>
         public bool LevelReadbackAvailable { get; set; } = true;
 
+        /// <summary>The next N GetFanLevel calls answer nothing (a transient read failure).</summary>
+        public int LevelReadbackNullsToAnswer { get; set; }
+
         /// <summary>Hypothesis: SetFanMax(false) is accepted and the flag stays set.</summary>
         public bool LatchSurvivesClear { get; set; }
 
@@ -1154,6 +1171,11 @@ namespace OmenCoreApp.Tests.Hardware
                 Record("GetFanLevel");
                 if (!LevelReadbackAvailable)
                 {
+                    return null;
+                }
+                if (LevelReadbackNullsToAnswer > 0)
+                {
+                    LevelReadbackNullsToAnswer--;
                     return null;
                 }
                 _levelReadCalls++;

@@ -3945,7 +3945,7 @@ namespace OmenCore.ViewModels
 
         private void OnHotkeyToggleMaxFan(object? sender, EventArgs e)
         {
-            _hotkeyCoordinator.EnqueueUiAction("ToggleMaxFan", () =>
+            _hotkeyCoordinator.EnqueueUiAction("ToggleMaxFan", async () =>
             {
                 try
                 {
@@ -3964,7 +3964,7 @@ namespace OmenCore.ViewModels
                         return;
                     }
 
-                    if (!TryApplyMaxFromShortcut("Ctrl+Shift+M", Strings.Main_OsdValueMaxCooling))
+                    if (!await TryApplyMaxFromShortcutAsync("Ctrl+Shift+M", Strings.Main_OsdValueMaxCooling))
                     {
                         return;
                     }
@@ -3982,10 +3982,14 @@ namespace OmenCore.ViewModels
         /// Max for the hotkey and the OMEN key. Max is only selected and announced when the
         /// service confirms it: the controller's Max path reports a write that was not accepted
         /// as "not applied" and keeps the previous mode, and that result used to be ignored here.
+        /// The apply runs off the UI thread: ApplyMaxCooling waits for the fan readback (seconds
+        /// on a slew-limited board) and both callers run on the dispatcher. Awaited, so the mode
+        /// is read after the write it requested (GitHub #199), and the continuation is back on
+        /// the dispatcher for the state, OSD and notification updates.
         /// </summary>
-        private bool TryApplyMaxFromShortcut(string source, string osdValue)
+        private async Task<bool> TryApplyMaxFromShortcutAsync(string source, string osdValue)
         {
-            _fanService.ApplyMaxCooling();
+            await Task.Run(() => _fanService.ApplyMaxCooling());
             var confirmedFanMode = _fanService.GetCurrentFanMode() ?? CurrentFanMode;
             CurrentFanMode = confirmedFanMode;
             if (!string.Equals(confirmedFanMode, "Max", StringComparison.OrdinalIgnoreCase))
@@ -4435,7 +4439,7 @@ namespace OmenCore.ViewModels
         
         private void OnOmenKeyToggleMaxCooling(object? sender, EventArgs e)
         {
-            Application.Current?.Dispatcher?.BeginInvoke(() =>
+            Application.Current?.Dispatcher?.BeginInvoke(async () =>
             {
                 try
                 {
@@ -4455,7 +4459,7 @@ namespace OmenCore.ViewModels
                     }
                     else
                     {
-                        if (TryApplyMaxFromShortcut(Strings.Main_HotkeyOsdOmenKey, Strings.Main_OsdValueMaxCooling))
+                        if (await TryApplyMaxFromShortcutAsync(Strings.Main_HotkeyOsdOmenKey, Strings.Main_OsdValueMaxCooling))
                         {
                             FanControl?.SelectPresetByNameNoApplyAndSave("Max");
                         }
