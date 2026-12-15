@@ -25,7 +25,7 @@ namespace OmenCoreApp.Tests.Services
         {
             public bool IsAvailable => true;
             public string Status => "Test";
-            public string Backend => "Test";
+            public string Backend { get; set; } = "Test";
             public bool IsHoldActive { get; set; }
             public List<FanPreset> AppliedPresets { get; } = new();
             public int ApplyMaxCoolingCount { get; private set; }
@@ -50,7 +50,8 @@ namespace OmenCoreApp.Tests.Services
                 return true;
             }
             public virtual IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry { Name = "CPU Fan", SpeedRpm = 1000, DutyCyclePercent = 40 } };
-            public bool ApplyMaxCooling() { ApplyMaxCoolingCount++;  return true; }
+            public bool ApplyMaxCoolingResult { get; set; } = true;
+            public bool ApplyMaxCooling() { ApplyMaxCoolingCount++;  return ApplyMaxCoolingResult; }
             public bool ApplyAutoMode() => true;
             public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => true;
@@ -546,6 +547,30 @@ namespace OmenCoreApp.Tests.Services
             var history = fanService.GetCommandHistorySnapshot();
             history.Should().Contain(entry => entry.Command == "ApplyMaxCooling" && entry.Target == "Max" && entry.Success && entry.Details.Contains("write skipped"));
 
+            logging.Dispose();
+        }
+
+        [Fact]
+        public void ApplyPreset_Max_WhenTheServiceMaxApplyIsNotConfirmed_KeepsThePreviousMode()
+        {
+            // A Max preset applies through the controller first; FanService then applies Max
+            // once more (the WMI path writes Max again and verifies it, and a refusal rolls the
+            // controller's Max state back). That second result used to be dropped, so ApplyPreset
+            // still returned true and reported Max against the rolled-back hardware state.
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController { Backend = "WMI BIOS", ApplyMaxCoolingResult = false };
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+            fanService.GetCurrentFanMode().Should().Be("Auto");
+
+            var applied = fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max });
+
+            applied.Should().BeFalse("the service Max apply was refused");
+            fanService.GetCurrentFanMode().Should().Be("Auto", "the previous mode is kept instead of claiming Max");
+            fanService.ActivePresetName.Should().BeNull("the Max preset is not left selected as the active one");
             logging.Dispose();
         }
 

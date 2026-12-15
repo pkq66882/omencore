@@ -778,6 +778,13 @@ namespace OmenCore.Hardware
                 if (_wmiBios.SetFanLevel(fanLevel, fanLevel))
                 {
                     IsManualControlActive = true;
+                    // The Max latch was released above, so this is a manual level like one from
+                    // SetFanSpeed: the keepalive must not keep treating it as a Max hold, or it
+                    // would re-assert SetFanMax(true) over the curve on its next telemetry check.
+                    _isMaxModeActive = false;
+                    _lastManualFanPercent = targetPoint.FanPercent;
+                    _lastManualModeReapplyUtc = DateTime.UtcNow;
+                    StartCountdownExtension();
                     _logging?.Info($"✓ Custom curve applied: {targetPoint.FanPercent}% @ {maxTemp}°C (Level: {fanLevel})");
                     return true;
                 }
@@ -1123,6 +1130,13 @@ namespace OmenCore.Hardware
                 return false;
             }
 
+            // The state a rollback restores: a Max request that was not confirmed leaves
+            // this controller's state as it found it.
+            var previousManual = IsManualControlActive;
+            var previousMaxMode = _isMaxModeActive;
+            var previousManualPercent = _lastManualFanPercent;
+            var previousMaxModeMaintenanceUtc = _lastMaxModeMaintenanceUtc;
+
             // Accepted is not the same as confirmed. This used to read the flag (0x26) for
             // the log only and report Max as applied regardless, so an OMEN-key / tray Max
             // that the firmware accepted and ignored was still shown and announced as Max.
@@ -1166,9 +1180,10 @@ namespace OmenCore.Hardware
             }
             AddCommandToHistory("SetFanMax(true)", false, "Accepted but the fan readback does not show maximum", null, null);
             _logging?.Error("SetMaxFanSpeed(true): the fans did not respond to Max; rolled back instead of reporting Max");
-            IsManualControlActive = false;
-            _isMaxModeActive = false;
-            _lastManualFanPercent = -1;
+            IsManualControlActive = previousManual;
+            _isMaxModeActive = previousMaxMode;
+            _lastManualFanPercent = previousManualPercent;
+            _lastMaxModeMaintenanceUtc = previousMaxModeMaintenanceUtc;
             return false;
         }
 
@@ -1956,7 +1971,7 @@ namespace OmenCore.Hardware
         /// against", not "Max did not take".
         /// </param>
         /// <param name="stopWhenNoReadback">
-        /// Stop at the first attempt that got neither readback instead of waiting out the
+        /// Stop once two consecutive attempts got neither readback instead of waiting out the
         /// window: a board that does not answer has nothing to verify against (the callers
         /// that only verify an accepted command use this; the Max preset keeps the window).
         /// </param>
@@ -1966,9 +1981,12 @@ namespace OmenCore.Hardware
             const int delayMs = 1000; // 1 second between checks — fans need 3-5 seconds to spin up
             var levelTrail = new List<int>(attempts);
             readbackAvailable = false;
+            var consecutiveNoReadback = 0;
+            var attemptsRun = 0;
 
             for (int attempt = 1; attempt <= attempts; attempt++)
             {
+                attemptsRun = attempt;
                 var gotReadback = false;
                 try
                 {
@@ -2040,18 +2058,22 @@ namespace OmenCore.Hardware
                     _logging?.Warn($"[VerifyMax] Error: {ex.Message}");
                 }
 
-                if (stopWhenNoReadback && !gotReadback && attempt >= 2)
+                if (stopWhenNoReadback)
                 {
-                    // Two attempts in a row answered neither readback: this board has nothing
-                    // to verify against (one unanswered read can be a transient failure, so
-                    // the first attempt always gets a second chance).
-                    break;
+                    consecutiveNoReadback = gotReadback ? 0 : consecutiveNoReadback + 1;
+                    if (consecutiveNoReadback >= 2)
+                    {
+                        // Two attempts in a row answered neither readback: this board has
+                        // nothing to verify against. A single unanswered read in between is a
+                        // transient failure and does not end the verification.
+                        break;
+                    }
                 }
 
                 System.Threading.Thread.Sleep(delayMs);
             }
             
-            _logging?.Warn($"[VerifyMax] Failed after {attempts} attempts - fan command may not be effective on this model");
+            _logging?.Warn($"[VerifyMax] Failed after {attemptsRun} attempt(s) - fan command may not be effective on this model");
             return false;
         }
 

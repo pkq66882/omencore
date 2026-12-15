@@ -269,6 +269,26 @@ namespace OmenCoreApp.Tests.Hardware
             releaseIndex.Should().BeGreaterThanOrEqualTo(0, "the Max latch is released first");
             releaseIndex.Should().BeLessThan(levelIndex, "a level written under a set latch would be overridden");
             firmware.GetFanMax().Should().BeFalse();
+            var maxModeField = typeof(WmiFanController).GetField("_isMaxModeActive", BindingFlags.NonPublic | BindingFlags.Instance);
+            maxModeField.Should().NotBeNull();
+            maxModeField!.GetValue(controller).Should().Be(false,
+                "the curve owns the level now; a Max hold left in this state would make the keepalive re-assert SetFanMax(true) over it");
+        }
+
+        [Fact]
+        public void SetMaxFanSpeed_RetriesAMissingReadbackAfterAnAnsweredOne()
+        {
+            // First read answers, second read is a transient null: that is not "two in a row
+            // with no readback". The verify must continue from the trail it already has instead
+            // of ending at the gap and taking the level-ceiling fallback on a Max that is ramping.
+            var firmware = new SimulatedOmen16Am2 { LevelReadbackNullOnCallNumbers = new[] { 2 } };
+            using var controller = CreateController(firmware);
+
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            firmware.LevelCallsSnapshot.Should().NotContain(((byte)100, (byte)100),
+                "a single gap in the readback is not a failed verification");
+            firmware.CallNamesSnapshot.Count(c => c == "GetFanLevel").Should().BeGreaterThanOrEqualTo(5,
+                "the verify kept asking after the gap");
         }
 
         [Fact]
@@ -1010,6 +1030,10 @@ namespace OmenCoreApp.Tests.Hardware
         /// <summary>The next N GetFanLevel calls answer nothing (a transient read failure).</summary>
         public int LevelReadbackNullsToAnswer { get; set; }
 
+        /// <summary>1-based GetFanLevel call numbers that answer nothing (a readback that drops out mid-way).</summary>
+        public int[] LevelReadbackNullOnCallNumbers { get; set; } = Array.Empty<int>();
+        private int _levelReadbackCallsMade;
+
         /// <summary>Hypothesis: SetFanMax(false) is accepted and the flag stays set.</summary>
         public bool LatchSurvivesClear { get; set; }
 
@@ -1169,6 +1193,7 @@ namespace OmenCoreApp.Tests.Hardware
             lock (_gate)
             {
                 Record("GetFanLevel");
+                _levelReadbackCallsMade++;
                 if (!LevelReadbackAvailable)
                 {
                     return null;
@@ -1176,6 +1201,10 @@ namespace OmenCoreApp.Tests.Hardware
                 if (LevelReadbackNullsToAnswer > 0)
                 {
                     LevelReadbackNullsToAnswer--;
+                    return null;
+                }
+                if (Array.IndexOf(LevelReadbackNullOnCallNumbers, _levelReadbackCallsMade) >= 0)
+                {
                     return null;
                 }
                 _levelReadCalls++;

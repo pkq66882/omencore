@@ -1290,7 +1290,18 @@ namespace OmenCore.Services
 
                 if (isMaxPreset)
                 {
-                    ApplyMaxCooling(forceApply: true);
+                    if (!ApplyMaxCooling(forceApply: true))
+                    {
+                        // The controller applied Max above and this service-side Max apply (the
+                        // WMI path writes Max again and verifies it) did not confirm it, so the
+                        // controller rolled its Max state back. Do not report Max then: keep the
+                        // previous mode the way the other failed branches of this method do.
+                        _logging.Error($"Preset '{preset.Name}': Max was not confirmed by the service Max apply; keeping the previous fan mode '{previousFanMode}'");
+                        RecordFanCommand("ApplyPreset.MaxUnconfirmed", preset.Name, false, $"Max not confirmed; keeping '{previousFanMode}'");
+                        _currentFanMode = previousFanMode;
+                        _activePreset = previousPreset;
+                        return false;
+                    }
                     _activePreset = preset;
                 }
                 else if (isAutoPreset)
@@ -2823,7 +2834,10 @@ namespace OmenCore.Services
                         : "Restoring Max fan mode after thermal protection");
                     var maxApplied = ApplyMaxCoolingSerialized();
                     var levelApplied = SetFanSpeedSerialized(100);
-                    _lastAppliedFanPercent = 100;
+                    if (maxApplied || levelApplied)
+                    {
+                        _lastAppliedFanPercent = 100;
+                    }
                     if (!maxApplied && !levelApplied)
                     {
                         RecordFanCommand("ThermalProtection.Release", "Max", false, "Neither the Max command nor the 100% level was accepted");
@@ -3321,13 +3335,14 @@ namespace OmenCore.Services
         /// Monitor) that intends to force cooling while explicitly leaving the user's
         /// performance profile alone. See <see cref="FanPresetAppliedEventArgs"/>.
         /// </param>
-        public void ApplyMaxCooling(bool forceApply = false, bool suppressLinkedProfileSync = false)
+        /// <returns>True when Max was applied or was already the confirmed mode; false when the controller did not confirm Max.</returns>
+        public bool ApplyMaxCooling(bool forceApply = false, bool suppressLinkedProfileSync = false)
         {
             if (!FanWritesAvailable)
             {
                 _logging.Warn("Max cooling skipped; fan control unavailable");
                 RecordFanCommand("ApplyMaxCooling", "Max", false, $"Fan control unavailable: {_fanController.Status}");
-                return;
+                return false;
             }
 
             // OmenMon-Reborn parity: reduce unnecessary hardware writes by checking current state first.
@@ -3336,7 +3351,7 @@ namespace OmenCore.Services
                 RecordFanCommand("ApplyMaxCooling", "Max", true, "Already in Max mode - write skipped");
                 ScheduleDeferredMaxVerification();
                 PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
-                return;
+                return true;
             }
             
             DisableCurve();
@@ -3358,7 +3373,6 @@ namespace OmenCore.Services
                 {
                     if (SetFanSpeedSerialized(100))
                     {
-                        _lastAppliedFanPercent = 100;
                         effectivelyApplied = true;
                         RecordFanCommand("SetFanSpeed", "100%", true, "Defensive non-WMI Max write");
                     }
@@ -3369,10 +3383,6 @@ namespace OmenCore.Services
                     _logging.Warn($"SetFanSpeed(100) during ApplyMaxCooling threw: {ex.Message}");
                 }
             }
-            else
-            {
-                _lastAppliedFanPercent = 100;
-            }
 
             // Only claim Max mode is active if a write actually succeeded — previously this was
             // set unconditionally, so a failed controller write (e.g. transient WMI busy error
@@ -3380,6 +3390,7 @@ namespace OmenCore.Services
             // MainViewModel's safety-override confirmation reading this same now-wrong state back.
             if (effectivelyApplied)
             {
+                _lastAppliedFanPercent = 100;
                 _currentFanMode = "Max";
                 RecordFanCommand("ApplyMaxCooling", "Max", true, "Max cooling mode active");
                 _logging.Info("Max cooling mode applied");
@@ -3391,6 +3402,7 @@ namespace OmenCore.Services
             }
             ScheduleDeferredMaxVerification();
             PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
+            return effectivelyApplied;
         }
 
         private void ScheduleDeferredMaxVerification()
