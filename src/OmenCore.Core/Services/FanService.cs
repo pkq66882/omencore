@@ -1290,7 +1290,10 @@ namespace OmenCore.Services
 
                 if (isMaxPreset)
                 {
-                    if (!ApplyMaxCooling(forceApply: true))
+                    // ApplyPreset publishes PresetApplied(preset.Name) once for this apply, so
+                    // the Max apply inside must not raise a second one (_currentFanMode is
+                    // already the Max label here and the event would arrive before _activePreset).
+                    if (!ApplyMaxCooling(forceApply: true, publishPresetApplied: false))
                     {
                         // The controller applied Max above and this service-side Max apply (the
                         // WMI path writes Max again and verifies it) did not confirm it, so the
@@ -3354,7 +3357,11 @@ namespace OmenCore.Services
         /// performance profile alone. See <see cref="FanPresetAppliedEventArgs"/>.
         /// </param>
         /// <returns>True when Max was applied or was already the confirmed mode; false when the controller did not confirm Max.</returns>
-        public bool ApplyMaxCooling(bool forceApply = false, bool suppressLinkedProfileSync = false)
+        /// <param name="publishPresetApplied">
+        /// False when the caller publishes the preset itself (ApplyPreset's Max branch), so the
+        /// event is not raised twice for one apply.
+        /// </param>
+        public bool ApplyMaxCooling(bool forceApply = false, bool suppressLinkedProfileSync = false, bool publishPresetApplied = true)
         {
             if (!FanWritesAvailable)
             {
@@ -3368,7 +3375,10 @@ namespace OmenCore.Services
             {
                 RecordFanCommand("ApplyMaxCooling", "Max", true, "Already in Max mode - write skipped");
                 ScheduleDeferredMaxVerification();
-                PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
+                if (publishPresetApplied)
+                {
+                    PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
+                }
                 return true;
             }
             
@@ -3413,7 +3423,10 @@ namespace OmenCore.Services
                 RecordFanCommand("ApplyMaxCooling", "Max", true, "Max cooling mode active");
                 _logging.Info("Max cooling mode applied");
                 ScheduleDeferredMaxVerification();
-                PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
+                if (publishPresetApplied)
+                {
+                    PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
+                }
             }
             else
             {
@@ -3487,8 +3500,17 @@ namespace OmenCore.Services
 
             try
             {
-                ApplyMaxCooling(forceApply: true);
-                RecordFanCommand("ApplyMaxCooling.Recover", "Max", true, "Forced recovery apply triggered after failed deferred verification");
+                if (ApplyMaxCooling(forceApply: true))
+                {
+                    RecordFanCommand("ApplyMaxCooling.Recover", "Max", true, "Forced recovery apply triggered after failed deferred verification");
+                }
+                else
+                {
+                    // The recovery apply was already refused by the controller: record that,
+                    // not a success (the command history and the diagnostics export both carry it).
+                    RecordFanCommand("ApplyMaxCooling.Recover", "Max", false, $"Forced recovery apply did not confirm Max. Verify details: {verifyDetails}");
+                    _logging.Warn($"Max persistence recovery did not confirm Max after the forced re-apply. Verify details: {verifyDetails}");
+                }
             }
             catch (Exception ex)
             {

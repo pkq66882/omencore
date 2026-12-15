@@ -579,6 +579,28 @@ namespace OmenCoreApp.Tests.Services
         }
 
         [Fact]
+        public void ApplyPreset_Max_RaisesPresetAppliedOnce()
+        {
+            // The Max branch applies Max through the controller, then ApplyMaxCooling applies it
+            // once more: that inner apply must not raise PresetApplied as well or the UI
+            // subscribers run their sync and log refresh twice for one click.
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController();
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+            var published = new List<string>();
+            fanService.PresetApplied += (_, e) => published.Add(e.PresetName);
+
+            fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max }).Should().BeTrue();
+
+            published.Should().ContainSingle().Which.Should().Be("Max");
+            logging.Dispose();
+        }
+
+        [Fact]
         public void ApplyPreset_Max_WhenTheServiceMaxApplyIsNotConfirmed_RestoresThePreviousCurve()
         {
             // A curve was running before the Max attempt: ApplyMaxCooling disables the curve
@@ -738,7 +760,7 @@ namespace OmenCoreApp.Tests.Services
             // Directly call internal forceApply path to simulate preset re-application
             typeof(FanService)
                 .GetMethod("ApplyMaxCooling", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)!
-                .Invoke(fanService, new object[] { true, false }); // forceApply: true, suppressLinkedProfileSync: false
+                .Invoke(fanService, new object[] { true, false, true }); // forceApply: true, suppressLinkedProfileSync: false, publishPresetApplied: true
 
             int callCountAfterForced = controller.ApplyMaxCoolingCount;
             callCountAfterForced.Should().Be(2, "forced ApplyMaxCooling should always write even when already in Max");
@@ -797,6 +819,36 @@ namespace OmenCoreApp.Tests.Services
             var history = fanService.GetCommandHistorySnapshot();
             history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover" && entry.Success);
 
+            logging.Dispose();
+        }
+
+        [Fact]
+        public void MaxPersistenceRecovery_WhenTheRecoveryApplyIsNotConfirmed_RecordsAFailure()
+        {
+            // The deferred verification failed and the forced recovery apply is refused too:
+            // the history row must say so (it used to record a success whatever the apply said).
+            // WMI backend: the non-WMI defensive SetFanSpeed(100) would otherwise make the
+            // apply succeed on its own.
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController { Backend = "WMI BIOS" };
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+
+            fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max });
+            controller.ApplyMaxCoolingResult = false;
+
+            typeof(FanService)
+                .GetMethod("AttemptMaxPersistenceRecovery", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(fanService, new object[] { "test verification failed" });
+
+            var history = fanService.GetCommandHistorySnapshot();
+            history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover" && !entry.Success,
+                "the refused recovery apply is recorded as a failure");
+            history.Should().NotContain(entry => entry.Command == "ApplyMaxCooling.Recover" && entry.Success,
+                "no success row for the refused recovery apply");
             logging.Dispose();
         }
 
