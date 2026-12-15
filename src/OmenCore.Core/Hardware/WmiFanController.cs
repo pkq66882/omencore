@@ -156,7 +156,6 @@ namespace OmenCore.Hardware
         /// Args: the canonical mode that was requested ("Auto" or "Quiet") and the last level read.
         /// </summary>
         internal event Action<string, int>? HandoffUnconfirmed;
-        private const int MaxFlagSettleMs = 80;
         private const int MaxVerifiedLevel = 40;
         private const int MaxRampMinSamples = 4;
         private const int MaxRampMinRise = 8;
@@ -765,6 +764,17 @@ namespace OmenCore.Hardware
 
                 byte fanLevel = MapFanPercentToWmiLevel(targetPoint.FanPercent, _maxFanLevel);
 
+                // Same Max-latch release as SetFanSpeed does before a manual level: a linked
+                // performance curve (PerformanceModeService / PerformanceModeEffectApplier)
+                // can arrive while this controller still holds Max, and a latch left set
+                // overrides the level written below.
+                if (!ReleaseMaxForManualLevel($"custom curve {targetPoint.FanPercent}%"))
+                {
+                    _logging?.Error($"Cannot apply custom curve: the firmware Max latch did not clear ({targetPoint.FanPercent}% at {maxTemp}°C)");
+                    AddCommandToHistory($"ApplyCustomCurve({targetPoint.FanPercent}%)", false, "Firmware Max latch did not clear", null, null);
+                    return false;
+                }
+
                 if (_wmiBios.SetFanLevel(fanLevel, fanLevel))
                 {
                     IsManualControlActive = true;
@@ -1113,22 +1123,53 @@ namespace OmenCore.Hardware
                 return false;
             }
 
-            // Diagnostics only. Max stays "applied" on the accepted command, as before: a
-            // board whose flag does not echo would otherwise lose this (hotkey) path, and
-            // "accepted but ineffective" is already covered by FanService's deferred
-            // verification. Until now nothing recorded what 0x26 says during Max.
-            System.Threading.Thread.Sleep(MaxFlagSettleMs);
+            // Accepted is not the same as confirmed. This used to read the flag (0x26) for
+            // the log only and report Max as applied regardless, so an OMEN-key / tray Max
+            // that the firmware accepted and ignored was still shown and announced as Max.
+            // Verify the way the Max preset does (raw RPM, or the commanded level including
+            // a steady climb on slew-limited boards such as 8F1C), fall back to the level
+            // ceiling like the preset does, and roll back instead of reporting Max when the
+            // fans do not respond. A board that answers neither readback has nothing to
+            // verify against; there the accepted command stays the result, as before.
+            var verified = VerifyMaxAppliedWithRetries(out var readbackAvailable, stopWhenNoReadback: true);
+            if (!verified && readbackAvailable)
+            {
+                _logging?.Warn("SetFanMax(true) accepted but the fan readback does not show maximum - trying the level ceiling fallback");
+                verified = _wmiBios.SetFanLevel((byte)MaxFanLevelCeiling, (byte)MaxFanLevelCeiling)
+                    && VerifyMaxAppliedWithRetries(out _, stopWhenNoReadback: true);
+            }
+
+            // Log what the firmware Max flag says once the fans were given their time (the
+            // verification above is that wait). Until now nothing recorded 0x26 during Max.
             var flag = ReadMaxFlag();
             _logging?.Info($"Firmware Max flag after SetFanMax(true): {(flag.HasValue ? (flag.Value ? "set" : "clear") : "n/a (0x26 not answered)")}");
 
-            IsManualControlActive = true;
-            _isMaxModeActive = true;
-            _lastManualFanPercent = 100;
-            _lastMaxModeMaintenanceUtc = DateTime.MinValue;
-            ResetMaxModeHealthTracking();
-            StartCountdownExtension();
+            if (verified || !readbackAvailable)
+            {
+                if (!verified)
+                {
+                    _logging?.Info("SetFanMax(true) accepted; this board answers no fan readback, so the command stays reported as applied");
+                }
 
-            return true;
+                IsManualControlActive = true;
+                _isMaxModeActive = true;
+                _lastManualFanPercent = 100;
+                _lastMaxModeMaintenanceUtc = DateTime.MinValue;
+                ResetMaxModeHealthTracking();
+                StartCountdownExtension();
+                return true;
+            }
+
+            if (!ClearFirmwareMaxLatch("Max rollback after failed verification", forceClear: true))
+            {
+                _logging?.Error("Max rollback: the firmware Max latch did not clear after the failed verification; the fans may stay at the Max speed");
+            }
+            AddCommandToHistory("SetFanMax(true)", false, "Accepted but the fan readback does not show maximum", null, null);
+            _logging?.Error("SetMaxFanSpeed(true): the fans did not respond to Max; rolled back instead of reporting Max");
+            IsManualControlActive = false;
+            _isMaxModeActive = false;
+            _lastManualFanPercent = -1;
+            return false;
         }
 
         /// <summary>
@@ -1536,10 +1577,14 @@ namespace OmenCore.Hardware
                 _wmiBios.SetFanMode(HpWmiBios.FanMode.Default);
 
                 // Step 7: confirm the firmware Max latch is gone, without writing the V1 zero
-                // level this reset deliberately avoids.
+                // level this reset deliberately avoids. A latch that stays set overrides every
+                // write above, so the reset is reported as not completed instead of logging a
+                // warning and still printing "completed successfully".
                 if (!ClearFirmwareMaxLatch("EC reset"))
                 {
-                    _logging?.Warn("EC reset: firmware Max latch is still set; fans may remain at maximum");
+                    _logging?.Error("EC reset: firmware Max latch is still set after the reset; fans may remain at maximum - not reporting the reset as successful");
+                    AddCommandToHistory("ResetEcToDefaults", false, "Firmware Max latch is still set", null, null);
+                    return false;
                 }
                 
                 // Clear internal state
@@ -1903,20 +1948,36 @@ namespace OmenCore.Hardware
         /// to confirm the hardware actually ramped. Returns true if verification passes.
         /// v2.6.0: Uses raw WMI reads to avoid circular dependency with estimated values.
         /// </summary>
-        private bool VerifyMaxAppliedWithRetries()
+        private bool VerifyMaxAppliedWithRetries() => VerifyMaxAppliedWithRetries(out _);
+
+        /// <param name="readbackAvailable">
+        /// True when any attempt got an answer from the board (raw RPM or the level readback).
+        /// False means the board answered neither, so a false result is "nothing to verify
+        /// against", not "Max did not take".
+        /// </param>
+        /// <param name="stopWhenNoReadback">
+        /// Stop at the first attempt that got neither readback instead of waiting out the
+        /// window: a board that does not answer has nothing to verify against (the callers
+        /// that only verify an accepted command use this; the Max preset keeps the window).
+        /// </param>
+        private bool VerifyMaxAppliedWithRetries(out bool readbackAvailable, bool stopWhenNoReadback = false)
         {
             const int attempts = 5;
             const int delayMs = 1000; // 1 second between checks — fans need 3-5 seconds to spin up
             var levelTrail = new List<int>(attempts);
+            readbackAvailable = false;
 
             for (int attempt = 1; attempt <= attempts; attempt++)
             {
+                var gotReadback = false;
                 try
                 {
                     // v2.6.0: Use raw WMI BIOS read instead of ReadFanSpeeds() which may return estimates
                     var rawRpm = _wmiBios.GetFanRpmDirect();
                     if (rawRpm.HasValue)
                     {
+                        readbackAvailable = true;
+                        gotReadback = true;
                         int maxRpm = Math.Max(rawRpm.Value.fan1Rpm, rawRpm.Value.fan2Rpm);
                         _logging?.Debug($"[VerifyMax] Attempt {attempt}/{attempts}: Raw RPM - CPU={rawRpm.Value.fan1Rpm}, GPU={rawRpm.Value.fan2Rpm}");
                         
@@ -1941,6 +2002,8 @@ namespace OmenCore.Hardware
                         var fanLevel = _wmiBios.GetFanLevel();
                         if (fanLevel.HasValue)
                         {
+                            readbackAvailable = true;
+                            gotReadback = true;
                             int maxLevel = Math.Max(fanLevel.Value.fan1, fanLevel.Value.fan2);
                             levelTrail.Add(maxLevel);
                             _logging?.Debug($"[VerifyMax] Attempt {attempt}/{attempts}: Fan level - CPU={fanLevel.Value.fan1}, GPU={fanLevel.Value.fan2}");
@@ -1975,6 +2038,11 @@ namespace OmenCore.Hardware
                 catch (Exception ex)
                 {
                     _logging?.Warn($"[VerifyMax] Error: {ex.Message}");
+                }
+
+                if (stopWhenNoReadback && !gotReadback)
+                {
+                    break;
                 }
 
                 System.Threading.Thread.Sleep(delayMs);

@@ -2599,17 +2599,17 @@ namespace OmenCore.Services
                 return;
             }
 
-            // The floor write was refused (a Max latch that did not clear, a busy EC). The fans
-            // would keep the thermal level with nothing owning it: hand them to the BIOS instead.
-            _logging.Warn($"The {ThermalReleaseMinFanPercent}% release floor could not be written - returning the fans to BIOS auto control instead");
-            if (RestoreAutoControlSerialized())
+            // The floor write was refused (a busy EC, a latch a hand-off is still clearing).
+            // The 40 % floor exists precisely because BIOS auto drops to 0 RPM on some models
+            // in this warm band (ThermalSafeReleaseTemp .. threshold), so handing the fans to
+            // the BIOS now is the one thing not to do. The protection's own level was the last
+            // level written and stays in effect; own it in the state and report the failure.
+            _logging.Warn($"The {ThermalReleaseMinFanPercent}% release floor was refused - the fans keep the thermal level until the next mode change");
+            RecordFanCommand("ThermalProtection.Release", "thermal level", false, "The release floor write was refused; the thermal level was kept");
+            _logging.Error($"The {ThermalReleaseMinFanPercent}% release floor could not be written after thermal protection; keeping the thermal level ({_lastThermalFanPercent}%) instead of handing the fans to the BIOS while warm");
+            if (_lastThermalFanPercent > 0)
             {
-                _lastAppliedFanPercent = -1;
-            }
-            else
-            {
-                RecordFanCommand("ThermalProtection.Release", "BIOS auto", false, "Neither the release floor nor BIOS auto control was accepted");
-                _logging.Error("Neither the release floor nor BIOS auto control was accepted after thermal protection");
+                _lastAppliedFanPercent = _lastThermalFanPercent;
             }
         }
 

@@ -4277,7 +4277,10 @@ namespace OmenCore.ViewModels
             _logging.Info("[QuietSafety] Temperature critical — switching to Max cooling (Quiet power mode retained)");
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher == null) return;
-            dispatcher.InvokeAsync(() =>
+            // ApplyMaxCooling verifies Max against the fan readback now (seconds on a
+            // slew-limited board), so it runs off the UI thread. The state updates stay on
+            // the dispatcher.
+            _ = Task.Run(() =>
             {
                 try
                 {
@@ -4287,24 +4290,35 @@ namespace OmenCore.ViewModels
                     // into a linked performance-mode switch the way a user-initiated Max Fan
                     // click legitimately should.
                     _fanService.ApplyMaxCooling(suppressLinkedProfileSync: true);
-                    var confirmedFanMode = _fanService.GetCurrentFanMode() ?? "Max";
-                    CurrentFanMode = confirmedFanMode;
-                    General?.SetQuietSafetyOverride(true);
-                    General?.SyncRuntimeState(CurrentPerformanceMode, confirmedFanMode);
-                    if (string.Equals(confirmedFanMode, "Max", StringComparison.OrdinalIgnoreCase))
-                    {
-                        PushEvent(Strings.Main_EventQuietSafetyMax);
-                    }
-                    else
-                    {
-                        _logging.Warn($"[QuietSafety] Max cooling did not confirm (mode is '{confirmedFanMode}') — temp is critical and fans may not have responded");
-                        PushEvent(Strings.Main_EventQuietSafetyMaxFailed);
-                    }
                 }
                 catch (Exception ex)
                 {
                     _logging.Warn($"[QuietSafety] Failed to apply Max cooling: {ex.Message}");
                 }
+
+                dispatcher.InvokeAsync(() =>
+                {
+                    try
+                    {
+                        var confirmedFanMode = _fanService.GetCurrentFanMode() ?? "Max";
+                        CurrentFanMode = confirmedFanMode;
+                        General?.SetQuietSafetyOverride(true);
+                        General?.SyncRuntimeState(CurrentPerformanceMode, confirmedFanMode);
+                        if (string.Equals(confirmedFanMode, "Max", StringComparison.OrdinalIgnoreCase))
+                        {
+                            PushEvent(Strings.Main_EventQuietSafetyMax);
+                        }
+                        else
+                        {
+                            _logging.Warn($"[QuietSafety] Max cooling did not confirm (mode is '{confirmedFanMode}') — temp is critical and fans may not have responded");
+                            PushEvent(Strings.Main_EventQuietSafetyMaxFailed);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logging.Warn($"[QuietSafety] Failed to apply Max cooling: {ex.Message}");
+                    }
+                });
             });
         }
 

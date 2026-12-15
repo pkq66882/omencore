@@ -536,15 +536,18 @@ namespace OmenCoreApp.Tests.Services
         }
 
         [Fact]
-        public void ThermalRelease_FloorWriteRefused_HandsTheFansToTheBiosInstead()
+        public void ThermalRelease_FloorWriteRefused_KeepsTheThermalLevel_AndDoesNotHandWarmFansToTheBios()
         {
+            // The floor exists because BIOS auto drops to 0 RPM on some models in the warm
+            // band. When the floor write is refused the fans keep the thermal level instead:
+            // handing them to the BIOS while still warm is the one thing not to do.
             var (fanService, controller, check) = CreateReleaseHarness(new TrackingFanController { RejectFanSpeedWrites = true });
 
             Emergency(fanService, check);
             ReleaseAt(fanService, check, 78.0);
 
             controller.SetFanSpeedCalls.Last().Should().Be(40, "the floor is tried once");
-            controller.RestoreAutoControlCalls.Should().ContainSingle("a refused floor must not leave the thermal level in place unowned");
+            controller.RestoreAutoControlCalls.Should().BeEmpty("a warm machine is not handed to the BIOS when the floor was refused");
         }
 
         [Fact]

@@ -77,9 +77,11 @@ namespace OmenCoreApp.Tests.Hardware
         public void Model_RampUnderMax_MatchesTheFieldLog()
         {
             // 2026-11-27 18:41:31 SetFanMax(true): level 37 at +7 s, 47 at +11 s, 50 at +15 s.
+            // The ramp is a property of the firmware model itself, timed from the Max command;
+            // the controller's verified Max now takes a few seconds before it returns, so drive
+            // the model directly here.
             var firmware = new SimulatedOmen16Am2();
-            using var controller = CreateController(firmware);
-            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            firmware.SetFanMax(true).Should().BeTrue();
             firmware.RestartClock();
 
             firmware.Advance(7);
@@ -199,6 +201,76 @@ namespace OmenCoreApp.Tests.Hardware
             firmware.LevelCallsSnapshot.Should().Contain(((byte)100, (byte)100), "the ceiling fallback is still tried");
             firmware.GetFanMax().Should().BeFalse("the rollback must not leave the firmware latched in Max");
             controller.IsManualControlActive.Should().BeFalse();
+        }
+
+        [Fact]
+        public void SetMaxFanSpeed_WhenTheReadbackDoesNotRespond_RollsBackInsteadOfReportingMax()
+        {
+            // Max and level writes accepted and nothing moves: the command used to be reported
+            // as applied on acceptance alone while the tray and the hotkeys announced Max.
+            var firmware = new SimulatedOmen16Am2 { MaxAcceptedWithoutEffect = true, LevelWritesIgnored = true };
+            using var controller = CreateController(firmware);
+
+            controller.SetMaxFanSpeed(true).Should().BeFalse("the fan readback never showed maximum");
+            firmware.LevelCallsSnapshot.Should().Contain(((byte)100, (byte)100), "the same ceiling fallback the Max preset takes");
+            firmware.GetFanMax().Should().BeFalse("the rollback must not leave the firmware latched in Max");
+            controller.IsManualControlActive.Should().BeFalse();
+        }
+
+        [Fact]
+        public void SetMaxFanSpeed_WhenTheBoardAnswersNoReadback_KeepsTheAcceptedCommand()
+        {
+            // A board that answers neither GetFanRpmDirect nor GetFanLevel has nothing to verify
+            // against: as before, the accepted command is the result, and no fallback is sent.
+            var firmware = new SimulatedOmen16Am2 { LevelReadbackAvailable = false };
+            using var controller = CreateController(firmware);
+
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            controller.IsManualControlActive.Should().BeTrue();
+            firmware.LevelCallsSnapshot.Should().NotContain(((byte)100, (byte)100), "no fallback without a readback to judge by");
+        }
+
+        [Fact]
+        public void CustomCurveFromMax_ReleasesTheLatchFirst()
+        {
+            // A linked performance curve arrives through ApplyCustomCurve; it used to write the
+            // level under a set Max latch.
+            var firmware = new SimulatedOmen16Am2();
+            using var controller = CreateController(firmware);
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            firmware.Advance(20);
+            firmware.ClearCallLog();
+
+            var applied = controller.ApplyCustomCurve(new[]
+            {
+                new FanCurvePoint { TemperatureC = 40, FanPercent = 50 },
+                new FanCurvePoint { TemperatureC = 80, FanPercent = 100 }
+            });
+
+            applied.Should().BeTrue();
+            var calls = firmware.CallNamesSnapshot;
+            var levelIndex = calls.FindIndex(c => c.StartsWith("SetFanLevel(", StringComparison.Ordinal));
+            levelIndex.Should().BeGreaterThanOrEqualTo(0, "a manual level is written for the curve point");
+            var releaseIndex = calls.IndexOf("SetFanMax(false)");
+            releaseIndex.Should().BeGreaterThanOrEqualTo(0, "the Max latch is released first");
+            releaseIndex.Should().BeLessThan(levelIndex, "a level written under a set latch would be overridden");
+            firmware.GetFanMax().Should().BeFalse();
+        }
+
+        [Fact]
+        public void ResetEcToDefaults_ReportsASurvivingLatch_InsteadOfSuccess()
+        {
+            var healthy = new SimulatedOmen16Am2();
+            using (var healthyController = CreateController(healthy))
+            {
+                healthyController.ResetEcToDefaults().Should().BeTrue();
+            }
+
+            var firmware = new SimulatedOmen16Am2 { LatchSurvivesClear = true };
+            using var controller = CreateController(firmware);
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+
+            controller.ResetEcToDefaults().Should().BeFalse("a latch that stays set overrides the whole reset");
         }
 
         [Fact]
@@ -918,6 +990,9 @@ namespace OmenCoreApp.Tests.Hardware
         /// <summary>The board does not answer 0x26 (other V1 boards; not seen on 8F1C).</summary>
         public bool FlagReadable { get; set; } = true;
 
+        /// <summary>The board answers GetFanLevel; false models one that gives no fan readback at all.</summary>
+        public bool LevelReadbackAvailable { get; set; } = true;
+
         /// <summary>Hypothesis: SetFanMax(false) is accepted and the flag stays set.</summary>
         public bool LatchSurvivesClear { get; set; }
 
@@ -1077,6 +1152,10 @@ namespace OmenCoreApp.Tests.Hardware
             lock (_gate)
             {
                 Record("GetFanLevel");
+                if (!LevelReadbackAvailable)
+                {
+                    return null;
+                }
                 _levelReadCalls++;
                 Update();
                 var level = (byte)Math.Round(_level);
