@@ -1294,12 +1294,30 @@ namespace OmenCore.Services
                     {
                         // The controller applied Max above and this service-side Max apply (the
                         // WMI path writes Max again and verifies it) did not confirm it, so the
-                        // controller rolled its Max state back. Do not report Max then: keep the
-                        // previous mode the way the other failed branches of this method do.
-                        _logging.Error($"Preset '{preset.Name}': Max was not confirmed by the service Max apply; keeping the previous fan mode '{previousFanMode}'");
-                        RecordFanCommand("ApplyPreset.MaxUnconfirmed", preset.Name, false, $"Max not confirmed; keeping '{previousFanMode}'");
+                        // controller rolled its Max state back. Do not report Max then: restore
+                        // what this method found - previous mode/preset, the curve engine that
+                        // ApplyMaxCooling disabled, and the hardware (previous preset, or BIOS
+                        // auto when there was none) like the other failed branches do.
+                        _logging.Error($"Preset '{preset.Name}': Max was not confirmed by the service Max apply; restoring the previous fan mode '{previousFanMode}'");
                         _currentFanMode = previousFanMode;
                         _activePreset = previousPreset;
+                        if (previousPreset != null)
+                        {
+                            var rollbackApplied = ApplyPresetSerialized(previousPreset);
+                            RecordFanCommand("ApplyPreset.MaxUnconfirmed", previousPreset.Name, rollbackApplied,
+                                rollbackApplied ? $"Max not confirmed; restored '{previousFanMode}'" : "Max not confirmed and the previous preset was not re-applied");
+                        }
+                        else
+                        {
+                            var restoredForRollback = RestoreAutoControlSerialized();
+                            RecordFanCommand("ApplyPreset.MaxUnconfirmed", "BIOS auto", restoredForRollback,
+                                restoredForRollback ? "Max not confirmed; restored BIOS auto control" : "Max not confirmed and BIOS auto control was not confirmed");
+                        }
+
+                        if (previousCurveEnabled && previousActiveCurve != null)
+                        {
+                            EnableCurve(previousActiveCurve.ToList(), previousPreset);
+                        }
                         return false;
                     }
                     _activePreset = preset;
@@ -3394,14 +3412,17 @@ namespace OmenCore.Services
                 _currentFanMode = "Max";
                 RecordFanCommand("ApplyMaxCooling", "Max", true, "Max cooling mode active");
                 _logging.Info("Max cooling mode applied");
+                ScheduleDeferredMaxVerification();
+                PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
             }
             else
             {
+                // No PresetApplied and no deferred verification on a refusal: this event tells
+                // the UI and logs that Max was applied, and ApplyPreset reads this result to
+                // roll back instead of reporting Max.
                 RecordFanCommand("ApplyMaxCooling", "Max", false, "All Max cooling write attempts failed");
                 _logging.Warn("Max cooling mode NOT applied - all write attempts failed");
             }
-            ScheduleDeferredMaxVerification();
-            PublishPresetApplied(_currentFanMode, suppressLinkedProfileSync);
             return effectivelyApplied;
         }
 

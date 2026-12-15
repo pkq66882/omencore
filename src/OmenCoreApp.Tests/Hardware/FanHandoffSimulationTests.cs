@@ -228,6 +228,23 @@ namespace OmenCoreApp.Tests.Hardware
             controller.SetMaxFanSpeed(true).Should().BeTrue();
             controller.IsManualControlActive.Should().BeTrue();
             firmware.LevelCallsSnapshot.Should().NotContain(((byte)100, (byte)100), "no fallback without a readback to judge by");
+            firmware.CallNamesSnapshot.Count(c => c == "GetFanLevel").Should().Be(2,
+                "the verify stops after two consecutive unanswered reads");
+        }
+
+        [Fact]
+        public void SetMaxFanSpeed_MissingReadbackAtTheWindowEnd_TakesTheFallbackAndConfirms()
+        {
+            // The board answers twice (20 -> ~23, too short a trail to call a climb) and then
+            // stops answering: the window ends without a verdict although readback existed, so
+            // the same ceiling fallback the Max preset takes runs and is verified once the
+            // level climbs under it.
+            var firmware = new SimulatedOmen16Am2 { LevelReadbackNullOnCallNumbers = new[] { 4, 5 } };
+            using var controller = CreateController(firmware);
+
+            controller.SetMaxFanSpeed(true).Should().BeTrue();
+            firmware.LevelCallsSnapshot.Should().Contain(((byte)100, (byte)100),
+                "the window ended without confirmation although the board had answered before it went quiet");
         }
 
         [Fact]
@@ -305,6 +322,37 @@ namespace OmenCoreApp.Tests.Hardware
             controller.SetMaxFanSpeed(true).Should().BeTrue();
 
             controller.ResetEcToDefaults().Should().BeFalse("a latch that stays set overrides the whole reset");
+        }
+
+        [Fact]
+        public void SetMaxFanSpeed_FailedReapplyAfterMax_DoesNotLeaveTheControllerClaimingMax()
+        {
+            // Controller ApplyPreset(Max) succeeded, then the service applies Max once more and
+            // the fans no longer follow it. The rollback clears the firmware latch: the
+            // controller must not be left Max-active (the keepalive would re-assert SetFanMax(true)
+            // over the cleared latch), and no keepalive tick may bring Max back.
+            var firmware = new SimulatedOmen16Am2();
+            using var controller = CreateController(firmware);
+            controller.ApplyPreset(MaxPreset).Should().BeTrue();
+            firmware.Advance(20);
+            controller.StopCountdownExtension();   // drive the callback directly
+
+            firmware.ForcedLevelReadback = 10;
+            controller.SetMaxFanSpeed(true).Should().BeFalse("the readback no longer shows Max");
+
+            firmware.GetFanMax().Should().BeFalse("the rollback cleared the latch");
+            var maxModeField = typeof(WmiFanController).GetField("_isMaxModeActive", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            maxModeField.GetValue(controller).Should().Be(false,
+                "a cleared latch cannot sit behind a Max-active state");
+            controller.IsManualControlActive.Should().Be(false);
+
+            var maxCallsBefore = firmware.SetFanMaxCallsSnapshot.Count;
+            var callback = typeof(WmiFanController).GetMethod("CountdownExtensionCallback", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            for (var i = 0; i < 3; i++)
+            {
+                callback.Invoke(controller, new object?[] { null });
+            }
+            firmware.SetFanMaxCallsSnapshot.Count.Should().Be(maxCallsBefore, "no keepalive tick may re-assert Max after the rollback");
         }
 
         [Fact]
@@ -1030,6 +1078,9 @@ namespace OmenCoreApp.Tests.Hardware
         /// <summary>The next N GetFanLevel calls answer nothing (a transient read failure).</summary>
         public int LevelReadbackNullsToAnswer { get; set; }
 
+        /// <summary>A fixed level the board answers GetFanLevel with, ignoring its own state (fans that stop following Max).</summary>
+        public byte? ForcedLevelReadback { get; set; }
+
         /// <summary>1-based GetFanLevel call numbers that answer nothing (a readback that drops out mid-way).</summary>
         public int[] LevelReadbackNullOnCallNumbers { get; set; } = Array.Empty<int>();
         private int _levelReadbackCallsMade;
@@ -1206,6 +1257,11 @@ namespace OmenCoreApp.Tests.Hardware
                 if (Array.IndexOf(LevelReadbackNullOnCallNumbers, _levelReadbackCallsMade) >= 0)
                 {
                     return null;
+                }
+                if (ForcedLevelReadback.HasValue)
+                {
+                    _levelReadCalls++;
+                    return (ForcedLevelReadback.Value, ForcedLevelReadback.Value);
                 }
                 _levelReadCalls++;
                 Update();

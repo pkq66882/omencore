@@ -1180,10 +1180,15 @@ namespace OmenCore.Hardware
             }
             AddCommandToHistory("SetFanMax(true)", false, "Accepted but the fan readback does not show maximum", null, null);
             _logging?.Error("SetMaxFanSpeed(true): the fans did not respond to Max; rolled back instead of reporting Max");
-            IsManualControlActive = previousManual;
-            _isMaxModeActive = previousMaxMode;
-            _lastManualFanPercent = previousManualPercent;
-            _lastMaxModeMaintenanceUtc = previousMaxModeMaintenanceUtc;
+            // The latch is cleared now, so the controller must not claim a Max hold: restoring
+            // a previous Max-active state here left the keepalive re-asserting SetFanMax(true)
+            // over the cleared latch (and a manual 100 % left from that hold would do the same
+            // through the manual branch). A previous non-Max manual level is the only state
+            // that is still true after this rollback.
+            IsManualControlActive = previousManual && !previousMaxMode;
+            _isMaxModeActive = false;
+            _lastManualFanPercent = previousMaxMode ? -1 : previousManualPercent;
+            _lastMaxModeMaintenanceUtc = previousMaxMode ? DateTime.MinValue : previousMaxModeMaintenanceUtc;
             return false;
         }
 
@@ -1982,6 +1987,7 @@ namespace OmenCore.Hardware
             var levelTrail = new List<int>(attempts);
             readbackAvailable = false;
             var consecutiveNoReadback = 0;
+            var stoppedForNoReadback = false;
             var attemptsRun = 0;
 
             for (int attempt = 1; attempt <= attempts; attempt++)
@@ -2066,6 +2072,7 @@ namespace OmenCore.Hardware
                         // Two attempts in a row answered neither readback: this board has
                         // nothing to verify against. A single unanswered read in between is a
                         // transient failure and does not end the verification.
+                        stoppedForNoReadback = true;
                         break;
                     }
                 }
@@ -2073,7 +2080,16 @@ namespace OmenCore.Hardware
                 System.Threading.Thread.Sleep(delayMs);
             }
             
-            _logging?.Warn($"[VerifyMax] Failed after {attemptsRun} attempt(s) - fan command may not be effective on this model");
+            if (stoppedForNoReadback)
+            {
+                // Not a failed verification: the board gave the caller nothing to judge Max by
+                // (the caller treats readbackAvailable == false as "nothing to verify against").
+                _logging?.Info($"[VerifyMax] No fan readback after {attemptsRun} attempt(s) - nothing to verify against on this model");
+            }
+            else
+            {
+                _logging?.Warn($"[VerifyMax] Failed after {attemptsRun} attempt(s) - fan command may not be effective on this model");
+            }
             return false;
         }
 

@@ -565,12 +565,58 @@ namespace OmenCoreApp.Tests.Services
             var notificationService = new NotificationService(logging);
             var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
             fanService.GetCurrentFanMode().Should().Be("Auto");
+            var published = new List<string>();
+            fanService.PresetApplied += (_, e) => published.Add(e.PresetName);
 
             var applied = fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max });
 
             applied.Should().BeFalse("the service Max apply was refused");
             fanService.GetCurrentFanMode().Should().Be("Auto", "the previous mode is kept instead of claiming Max");
             fanService.ActivePresetName.Should().BeNull("the Max preset is not left selected as the active one");
+            published.Should().BeEmpty("a refused Max must not raise PresetApplied(Max): the UI and logs would select Max before the rollback");
+            controller.RestoreAutoControlCount.Should().Be(1, "the rollback hands the hardware back to BIOS auto when there was no previous preset");
+            logging.Dispose();
+        }
+
+        [Fact]
+        public void ApplyPreset_Max_WhenTheServiceMaxApplyIsNotConfirmed_RestoresThePreviousCurve()
+        {
+            // A curve was running before the Max attempt: ApplyMaxCooling disables the curve
+            // engine first, so the refused Max must bring the engine, the preset and the
+            // hardware back instead of leaving an active curve stopped.
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController { Backend = "WMI BIOS" };
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+            var curvePreset = new FanPreset
+            {
+                Name = "Field curve",
+                Mode = FanMode.Manual,
+                Curve =
+                {
+                    new FanCurvePoint { TemperatureC = 40, FanPercent = 30 },
+                    new FanCurvePoint { TemperatureC = 80, FanPercent = 80 }
+                }
+            };
+            fanService.ApplyPreset(curvePreset).Should().BeTrue();
+            fanService.IsCurveActive.Should().BeTrue();
+            fanService.ActivePresetName.Should().Be("Field curve");
+
+            // The Max attempt passes the controller step, then the service Max apply is refused.
+            controller.ApplyMaxCoolingResult = false;
+            var published = new List<string>();
+            fanService.PresetApplied += (_, e) => published.Add(e.PresetName);
+
+            fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max }).Should().BeFalse();
+
+            fanService.IsCurveActive.Should().BeTrue("the curve engine that Max disabled is running again");
+            fanService.ActivePresetName.Should().Be("Field curve", "the previous preset is the active one again");
+            fanService.GetCurrentFanMode().Should().Be("Custom");
+            published.Should().NotContain("Max", "the refused Max must not be announced");
+            controller.AppliedPresets.Last().Name.Should().Be("Field curve", "the rollback re-applies the previous preset to the hardware");
             logging.Dispose();
         }
 
