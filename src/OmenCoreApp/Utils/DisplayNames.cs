@@ -71,6 +71,27 @@ namespace OmenCore.Utils
             if (PerformanceModeNameResolver.IsPerformanceAlias(name)) return Strings.PerformanceMode_Performance;
             return name;
         }
+
+        /// <summary>
+        /// Label for the Advanced page's active-mode badge. Built-in mode names map to their localized
+        /// card names; the firmware "Default" state (#199: a saved mode was pre-selected but not applied
+        /// at startup) keeps upstream's distinct word per culture instead of folding into Balanced;
+        /// user-defined mode names pass through unchanged.
+        /// </summary>
+        public static string PerformanceModeIndicatorName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return name ?? string.Empty;
+            }
+
+            if (string.Equals(name.Trim(), "Default", StringComparison.OrdinalIgnoreCase))
+            {
+                return Strings.PerformanceMode_FirmwareDefault;
+            }
+
+            return PerformanceModeName(name);
+        }
         public static string GpuSwitchName(GpuSwitchMode mode) => mode switch
         {
             GpuSwitchMode.Hybrid => Strings.GpuSwitch_ModeHybrid,

@@ -11695,4 +11695,7 @@
   <data name="GeneralView_PerformanceGroup" xml:space="preserve">
     <value>Performance</value>
   </data>
+  <data name="PerformanceMode_FirmwareDefault" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
 </root>

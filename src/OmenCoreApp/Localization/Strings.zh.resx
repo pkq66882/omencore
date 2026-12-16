@@ -11695,4 +11695,7 @@
   <data name="GeneralView_PerformanceGroup" xml:space="preserve">
     <value>性能</value>
   </data>
+  <data name="PerformanceMode_FirmwareDefault" xml:space="preserve">
+    <value>默认</value>
+  </data>
 </root>

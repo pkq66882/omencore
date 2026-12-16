@@ -4282,5 +4282,10 @@ namespace OmenCore.Localization
     // "Performance" as a section/category label (sidebar status card, OSD group, startup
     // restore). Distinct from AdvancedView_Performance, which names the 狂暴 profile card.
     public static string GeneralView_PerformanceGroup => Get(nameof(GeneralView_PerformanceGroup));
+
+    // Active-mode badge on the OMEN controls page for the firmware "Default" state (saved
+    // mode pre-selected but not applied at startup, GitHub #199). English keeps upstream's
+    // "Default"; the other cultures show their own word instead of the English literal.
+    public static string PerformanceMode_FirmwareDefault => Get(nameof(PerformanceMode_FirmwareDefault));
     }
 }

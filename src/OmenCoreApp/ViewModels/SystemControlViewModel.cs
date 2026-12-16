@@ -5332,7 +5332,10 @@ namespace OmenCore.ViewModels
         {
             get
             {
-                var modeName = CurrentPerformanceModeName;
+                // The badge is the only surface that showed the canonical name raw ("Default" and
+                // "Balanced" in English on the zh UI); the sidebar, dashboard and OSD already map
+                // through DisplayNames. The resolver keeps returning canonical values for logic.
+                var modeName = DisplayNames.PerformanceModeIndicatorName(CurrentPerformanceModeName);
 
                 if (!IsPerformanceMode)
                 {
