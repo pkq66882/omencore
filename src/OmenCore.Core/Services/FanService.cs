@@ -3510,12 +3510,55 @@ namespace OmenCore.Services
                     // not a success (the command history and the diagnostics export both carry it).
                     RecordFanCommand("ApplyMaxCooling.Recover", "Max", false, $"Forced recovery apply did not confirm Max. Verify details: {verifyDetails}");
                     _logging.Warn($"Max persistence recovery did not confirm Max after the forced re-apply. Verify details: {verifyDetails}");
+                    ConvergeAfterRefusedMaxRecovery(verifyDetails);
                 }
             }
             catch (Exception ex)
             {
                 RecordFanCommand("ApplyMaxCooling.Recover", "Max", false, ex.Message);
                 _logging.Warn($"Max persistence recovery failed: {ex.Message}");
+                ConvergeAfterRefusedMaxRecovery($"{ex.Message}; verify details: {verifyDetails}");
+            }
+        }
+
+        /// <summary>
+        /// Runs after a forced Max recovery was refused (or threw): the controller rolled its
+        /// Max state back, so leaving the service on Max would make the UI, tray and diagnostics
+        /// export report fans at maximum while the hardware is not. Hand the fans to BIOS auto
+        /// and report that confirmed mode instead; if the hand-off is refused too, keep the
+        /// previously reported mode (the same convention as RestoreAutoControl and the preset
+        /// rollbacks) and record the failed convergence rather than claiming a mode nobody confirmed.
+        /// </summary>
+        private void ConvergeAfterRefusedMaxRecovery(string verifyDetails)
+        {
+            try
+            {
+                var restored = RestoreAutoControlSerialized();
+                RecordFanCommand(
+                    "ApplyMaxCooling.Recover.Converge",
+                    "Auto",
+                    restored,
+                    restored
+                        ? $"Forced recovery apply did not confirm Max; restored BIOS auto control. Verify details: {verifyDetails}"
+                        : $"Forced recovery apply did not confirm Max and BIOS auto control was not confirmed; keeping the previous fan mode. Verify details: {verifyDetails}");
+                if (!restored)
+                {
+                    _logging.Error($"Max persistence recovery: converging to BIOS auto was not confirmed; keeping the previous fan mode. Verify details: {verifyDetails}");
+                    return;
+                }
+
+                _currentFanMode = "Auto";
+                // Resume reapplies _activePreset; leaving a stale Max here would bring the
+                // unconfirmable Max request back after sleep. Auto needs no firmware latch.
+                _activePreset = new FanPreset { Name = "Auto", Mode = FanMode.Auto, IsBuiltIn = true };
+                _lastAppliedFanPercent = -1;
+                _logging.Warn($"Max persistence recovery: forced re-apply was refused; converged to BIOS auto control. Verify details: {verifyDetails}");
+                PublishPresetApplied(_currentFanMode);
+            }
+            catch (Exception ex)
+            {
+                RecordFanCommand("ApplyMaxCooling.Recover.Converge", "Auto", false, ex.Message);
+                _logging.Error($"Max persistence recovery: converging to BIOS auto failed: {ex.Message}");
             }
         }
 
