@@ -179,6 +179,22 @@ namespace OmenCoreApp.Tests.Utils
                         var value = (string)property.GetValue(null)!;
                         value.Should().NotBeNullOrWhiteSpace($"{property.Name} in {culture}");
                         value.Should().NotBe(property.Name, $"{property.Name} must have a resx entry in {culture}");
+
+                        if (culture == "en")
+                        {
+                            continue;
+                        }
+
+                        WithCulture("en", () =>
+                        {
+                            var english = (string)property.GetValue(null)!;
+                            value.Should().NotBe(english, $"{property.Name} must be translated in {culture}, not the English fallback");
+                        });
+                        if (culture == "ru")
+                        {
+                            Regex.IsMatch(value, "[А-Яа-яЁё]").Should().BeTrue(
+                                $"{property.Name} must be translated into Russian");
+                        }
                     }
                 });
             }

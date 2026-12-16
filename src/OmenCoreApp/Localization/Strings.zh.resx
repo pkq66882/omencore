@@ -11453,7 +11453,7 @@
     <value>静态</value>
   </data>
   <data name="DiagnosticsView_ModelNotesBoardUnverified" xml:space="preserve">
-    <value>这块主板的名称来自其他开源 HP 控制项目与 Linux hp-wmi 驱动，OmenCore 尚未收到它的实机报告。在诊断导出确认之前，行为保持保守的系列默认值（仅支持 WMI 风扇模式切换与性能配置文件）。寄出一份诊断导出即可把该主板升级为完整条目。</value>
+    <value>这块主板的名称来自其他开源 HP 控制项目与 Linux hp-wmi 驱动，OmenCore 尚未收到它的实机报告。在诊断导出确认之前，行为保持保守的系列默认值（仅支持 WMI 风扇模式切换与性能方案）。寄出一份诊断导出即可把该主板升级为完整条目。</value>
   </data>
   <data name="ModelName_YearFormat" xml:space="preserve">
     <value>（{0} 款）</value>
@@ -11615,10 +11615,10 @@
     <value>白色</value>
   </data>
   <data name="DiagnosticsView_ModelNotesBoardIdentityOnly" xml:space="preserve">
-    <value>仅按主板身份登记：该型号来自其他开源 HP 项目（omen-fan-control README、Linux hp-wmi 主板表）的收录，OmenCore 尚无该主板的实测导出。在完成引导式风扇验证与 RGB 检查前，所有能力都保持保守默认值。</value>
+    <value>仅按主板身份登记：该型号来自其他开源 HP 项目（omen-fan-control README、Linux hp-wmi 主板表）的收录，OmenCore 尚无该主板的实测导出。在完成分步风扇验证与 RGB 检查前，所有能力都保持保守默认值。</value>
   </data>
   <data name="DiagnosticsView_ModelNotesWmiQuirks2024" xml:space="preserve">
-    <value>2024 款机型——较旧 BIOS 版本可能存在 WMI 异常</value>
+    <value>2024 款机型——较旧 BIOS 版本可能存在 WMI 异常。</value>
   </data>
   <data name="Opt_ErrorAdminApply" xml:space="preserve">
     <value>需要管理员权限才能应用优化更改。</value>
@@ -11786,7 +11786,7 @@
     <value>GitHub #112——OMEN 16-n0xxx。能力根据相邻的 OMEN 16 代际推断；需要用户验证。</value>
   </data>
   <data name="ModelNotes_8A4D" xml:space="preserve">
-    <value>HP OMEN Gaming Laptop 16-k0xxx（8A4D），Intel i7-12700H + RTX 3060 Laptop GPU，BIOS F.29。热策略 V1，2 个风扇，最大风扇档位 55，WMI BIOS 风扇控制并支持档位回读（RPM 按档位估算，避免空回读报错），4 分区 RGB 键盘背光。MUX 开关、GPU Power Boost 与独立风扇曲线设为 false，待开关与转速计回读证据。</value>
+    <value>HP OMEN Gaming Laptop 16-k0xxx（8A4D），Intel i7-12700H + RTX 3060 Laptop GPU，BIOS F.29。热策略 V1，2 个风扇，最大风扇档位 55，WMI BIOS 风扇控制并支持档位回读（RPM 按档位估算，避免空回读报错），四分区 RGB 键盘背光。MUX 开关、GPU Power Boost 与独立风扇曲线设为 false，待开关与转速计回读证据。</value>
   </data>
   <data name="ModelNotes_8BA9" xml:space="preserve">
     <value>Discord GHOST 2026-09-02——HP OMEN by HP Gaming Laptop 16-wd0xxx，ProductId 8BA9，i7-13620H + RTX 4060。精确条目以有名称、仍保守的身份取代低置信度的 OMEN16 系列回退；标志与实时能力探测每次会话已确认的内容一致。</value>
@@ -11870,7 +11870,7 @@
     <value>GitHub #145——OMEN Slim Gaming Laptop 16-an0xxx，ProductId 8D40，SKU 1H85302L6K。精确保守方案：保留 WMI V1 风扇/方案控制（与可用的系列回退行为一致），直接 EC 写入（direct EC writes）与独立曲线禁用，待寄存器布局证据；在确认这一新轻薄机身系列的硬件能力面之前，MUX/RGB/降压不作声明。报告的电池保养（充电上限）WMI 故障与性能模式持久化另行跟踪——见 3.8.1-BUG-REPORTS.md。</value>
   </data>
   <data name="ModelNotes_8D41" xml:space="preserve">
-    <value>OMEN MAX Gaming Laptop 16-ah0xxx（2025）——Intel Core Ultra 9 275HX + RTX 5080/5090 变体。警告：EC 寄存器布局与旧款 OMEN 机型完全不同。写入旧式 EC 地址（0x34、0x62 等）会损坏 EC 状态，并导致大写锁定灯闪烁异常。仅使用 WMI/ACPI platform_profile。强制使用 V2 风扇命令。已启用 WMI 热策略回退（WMI thermal-policy fallback），使快速配置在直接 EC/MSR 功耗限制报告不可用时仍能保持 OEM 性能行为。Discord 2026-06-07 v3.7.1 日志显示最大模式的档位在固件控制下反复下降；在保持纯 WMI 通路的同时对最大模式采用激进的一次采样重发策略。</value>
+    <value>OMEN MAX Gaming Laptop 16-ah0xxx（2025）——Intel Core Ultra 9 275HX + RTX 5080/5090 变体。警告：EC 寄存器布局与旧款 OMEN 机型完全不同。写入旧式 EC 地址（0x34、0x62 等）会损坏 EC 状态，并导致大写锁定灯闪烁（系统崩溃）。仅使用 WMI/ACPI platform_profile。强制使用 V2 风扇命令。已启用 WMI 热策略回退（WMI thermal-policy fallback），使快速配置在直接 EC/MSR 功耗限制报告不可用时仍能保持 OEM 性能行为。Discord 2026-06-07 v3.7.1 日志显示最大模式的档位在固件控制下反复下降；在保持纯 WMI 通路的同时对最大模式采用激进的一次采样重发策略。</value>
   </data>
   <data name="ModelNotes_8D42" xml:space="preserve">
     <value>OMEN MAX Gaming Laptop 16t-ah000（2025）——Intel Core Ultra 7 255HX + RTX 5070 Ti。EC 寄存器布局与旧式地址不兼容。风扇控制请使用 ACPI platform_profile（low-power/balanced/performance）与 hp-wmi hwmon pwm_enable（0=全速，2=自动）。</value>

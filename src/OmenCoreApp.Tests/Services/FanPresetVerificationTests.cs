@@ -47,12 +47,20 @@ namespace OmenCoreApp.Tests.Services
             public bool RestoreAutoControl()
             {
                 RestoreAutoControlCount++;
+                if (RestoreAutoControlThrows) throw new InvalidOperationException("hand-off threw");
                 return RestoreAutoControlResult;
             }
             public bool RestoreAutoControlResult { get; set; } = true;
+            public bool RestoreAutoControlThrows { get; set; }
             public virtual IEnumerable<FanTelemetry> ReadFanSpeeds() => new[] { new FanTelemetry { Name = "CPU Fan", SpeedRpm = 1000, DutyCyclePercent = 40 } };
             public bool ApplyMaxCoolingResult { get; set; } = true;
-            public bool ApplyMaxCooling() { ApplyMaxCoolingCount++;  return ApplyMaxCoolingResult; }
+            public bool ApplyMaxCoolingThrows { get; set; }
+            public bool ApplyMaxCooling()
+            {
+                ApplyMaxCoolingCount++;
+                if (ApplyMaxCoolingThrows) throw new InvalidOperationException("recovery apply threw");
+                return ApplyMaxCoolingResult;
+            }
             public bool ApplyAutoMode() => true;
             public bool ApplyQuietMode() => true;
             public bool ResetEcToDefaults() => true;
@@ -907,6 +915,83 @@ namespace OmenCoreApp.Tests.Services
             fanService.GetCurrentFanMode().Should().Be("Max", "the previously reported mode is kept when no hand-off was confirmed");
             fanService.ActivePresetName.Should().Be("Max");
             published.Should().BeEmpty("no confirmed mode change happened, so no PresetApplied is raised");
+            logging.Dispose();
+        }
+
+        [Fact]
+        public void MaxPersistenceRecovery_WhenTheConvergenceHandoffThrows_KeepsThePreviousModeAndRecordsFailure()
+        {
+            // The forced recovery apply is refused and the following BIOS auto hand-off throws:
+            // the catch in ConvergeAfterRefusedMaxRecovery must record the convergence failure
+            // and leave the previously reported mode untouched (no unconfirmed Auto claim).
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController { Backend = "WMI BIOS" };
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+            var published = new List<string>();
+            fanService.PresetApplied += (_, e) => published.Add(e.PresetName);
+
+            fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max });
+            published.Clear();
+            controller.ApplyMaxCoolingResult = false;
+            controller.RestoreAutoControlThrows = true;
+
+            typeof(FanService)
+                .GetMethod("AttemptMaxPersistenceRecovery", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(fanService, new object[] { "test verification failed" });
+
+            var history = fanService.GetCommandHistorySnapshot();
+            history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover" && !entry.Success);
+            history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover.Converge" && !entry.Success
+                && entry.Details != null && entry.Details.Contains("hand-off threw"),
+                "the thrown hand-off is recorded as a convergence failure with its message");
+            history.Should().NotContain(entry => entry.Command == "ApplyMaxCooling.Recover.Converge" && entry.Success);
+            controller.RestoreAutoControlCount.Should().Be(1, "the service did attempt the BIOS auto hand-off");
+            fanService.GetCurrentFanMode().Should().Be("Max", "the previous mode is kept when the hand-off threw");
+            fanService.ActivePresetName.Should().Be("Max");
+            published.Should().BeEmpty("no confirmed mode change happened, so no PresetApplied is raised");
+            logging.Dispose();
+        }
+
+        [Fact]
+        public void MaxPersistenceRecovery_WhenTheRecoveryApplyThrows_RecordsFailureAndConverges()
+        {
+            // ApplyMaxCooling(forceApply: true) throwing lands in AttemptMaxPersistenceRecovery's
+            // catch: the refused recovery row records the exception, then the convergence still
+            // runs and hands the fans back to BIOS auto (the controller may be half-applied).
+            var logging = new LoggingService();
+            logging.Initialize();
+
+            var controller = new NoEffectController { Backend = "WMI BIOS" };
+            var thermalProvider = OmenCoreApp.Tests.TestThermals.NoHardware();
+            var notificationService = new NotificationService(logging);
+            var fanService = new FanService(controller, thermalProvider, logging, notificationService, 1000, new ResumeRecoveryDiagnosticsService());
+            var published = new List<string>();
+            fanService.PresetApplied += (_, e) => published.Add(e.PresetName);
+
+            fanService.ApplyPreset(new FanPreset { Name = "Max", Mode = FanMode.Max });
+            published.Clear();
+            controller.ApplyMaxCoolingThrows = true;
+
+            typeof(FanService)
+                .GetMethod("AttemptMaxPersistenceRecovery", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(fanService, new object[] { "test verification failed" });
+
+            var history = fanService.GetCommandHistorySnapshot();
+            history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover" && !entry.Success
+                && entry.Details != null && entry.Details.Contains("recovery apply threw"),
+                "the exception is recorded on the recovery row");
+            history.Should().NotContain(entry => entry.Command == "ApplyMaxCooling.Recover" && entry.Success);
+            history.Should().Contain(entry => entry.Command == "ApplyMaxCooling.Recover.Converge" && entry.Success && entry.Target == "Auto",
+                "the convergence still runs and reports its BIOS auto hand-off");
+            controller.RestoreAutoControlCount.Should().Be(1);
+            fanService.GetCurrentFanMode().Should().Be("Auto",
+                "after a thrown recovery the service must not keep reporting unconfirmed Max");
+            fanService.ActivePresetName.Should().Be("Auto");
+            published.Should().Equal(new[] { "Auto" });
             logging.Dispose();
         }
 
