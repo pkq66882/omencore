@@ -92,6 +92,145 @@ namespace OmenCore.Utils
 
             return PerformanceModeName(name);
         }
+
+        /// <summary>
+        /// Localized text for the model capability database Notes shown on the diagnostics page.
+        /// The database and the diagnostics export keep the original English notes; only the copy
+        /// displayed in the UI is mapped here. The four legacy notes use their existing keys; named
+        /// profiles are matched by ProductId, and the dynamic family fallback by its prefix. Any
+        /// note this mapper does not know is returned unchanged.
+        /// </summary>
+        public static string ModelNotes(string? productId, string? notes)
+        {
+            if (string.IsNullOrWhiteSpace(notes))
+            {
+                return notes ?? string.Empty;
+            }
+
+            if (notes == "Truly unrecognized model (no ProductId, name-pattern, or family match) - conservative defaults, most write-capable features hidden until this board is added to the database")
+            {
+                return Strings.DiagnosticsView_ModelNotesUnrecognized;
+            }
+
+            if (notes.StartsWith("Board named by other open-source HP control projects", StringComparison.Ordinal))
+            {
+                return Strings.DiagnosticsView_ModelNotesBoardUnverified;
+            }
+
+            if (notes.StartsWith("Board identity only: listed as a supported board", StringComparison.Ordinal))
+            {
+                return Strings.DiagnosticsView_ModelNotesBoardIdentityOnly;
+            }
+
+            if (notes == "2024 model - may have WMI quirks on older BIOS versions")
+            {
+                return Strings.DiagnosticsView_ModelNotesWmiQuirks2024;
+            }
+
+            if (notes.StartsWith("Family match only (no ProductId or WMI name-pattern match)", StringComparison.Ordinal))
+            {
+                return Strings.ModelNotes_FAMILY_FALLBACK;
+            }
+
+            return (productId ?? string.Empty).Trim().ToUpperInvariant() switch
+            {
+                "17CK2" => Strings.ModelNotes_17CK2,
+                "8574" => Strings.ModelNotes_8574,
+                "8600" => Strings.ModelNotes_8600,
+                "8603" => Strings.ModelNotes_8603,
+                "8786" => Strings.ModelNotes_8786,
+                "8787" => Strings.ModelNotes_8787,
+                "878A" => Strings.ModelNotes_878A,
+                "878C" => Strings.ModelNotes_878C,
+                "88D1" => Strings.ModelNotes_88D1,
+                "88D2" => Strings.ModelNotes_88D2,
+                "88D9" => Strings.ModelNotes_88D9,
+                "88DA" => Strings.ModelNotes_88D9,
+                "88EB" => Strings.ModelNotes_88EB,
+                "88EC" => Strings.ModelNotes_88EC,
+                "88ED" => Strings.ModelNotes_88ED,
+                "88EE" => Strings.ModelNotes_88EE,
+                "88F4" => Strings.ModelNotes_88F4,
+                "88F7" => Strings.ModelNotes_88F7,
+                "88F8" => Strings.ModelNotes_88F8,
+                "8902" => Strings.ModelNotes_8902,
+                "8912" => Strings.ModelNotes_8912,
+                "8A13" => Strings.ModelNotes_8A13,
+                "8A14" => Strings.ModelNotes_8A14,
+                "8A18" => Strings.ModelNotes_8A18,
+                "8A25" => Strings.ModelNotes_8A25,
+                "8A26" => Strings.ModelNotes_8A26,
+                "8A3C" => Strings.ModelNotes_8A3C,
+                "8A3E" => Strings.ModelNotes_8A3E,
+                "8A43" => Strings.ModelNotes_8A43,
+                "8A44" => Strings.ModelNotes_8A44,
+                "8A4D" => Strings.ModelNotes_8A4D,
+                "8BA9" => Strings.ModelNotes_8BA9,
+                "8BAB" => Strings.ModelNotes_8BAB,
+                "8BAC" => Strings.ModelNotes_8BAC,
+                "8BAD" => Strings.ModelNotes_8BAD,
+                "8BB1" => Strings.ModelNotes_8BB1,
+                "8BB1-VICTUS15" => Strings.ModelNotes_8BB1_VICTUS15,
+                "8BBE" => Strings.ModelNotes_8BBE,
+                "8BC2" => Strings.ModelNotes_8BC2,
+                "8BC8" => Strings.ModelNotes_8BC8,
+                "8BCA-AMD" => Strings.ModelNotes_8BCA_AMD,
+                "8BCD" => Strings.ModelNotes_8BCD,
+                "8BD4" => Strings.ModelNotes_8BD4,
+                "8C2D" => Strings.ModelNotes_8C2D,
+                "8C2F" => Strings.ModelNotes_8C2F,
+                "8C30" => Strings.ModelNotes_8C30,
+                "8C3A" => Strings.ModelNotes_8C3A,
+                "8C3B" => Strings.ModelNotes_8C3A,
+                "8C3F" => Strings.ModelNotes_8C3F,
+                "8C58" => Strings.ModelNotes_8C58,
+                "8C76" => Strings.ModelNotes_8C76,
+                "8C77" => Strings.ModelNotes_8C77,
+                "8C9C" => Strings.ModelNotes_8C9C,
+                "8C9D" => Strings.ModelNotes_8C9D,
+                "8CC0" => Strings.ModelNotes_8CC0,
+                "8D24" => Strings.ModelNotes_8D24,
+                "8D26" => Strings.ModelNotes_8D26,
+                "8D2F" => Strings.ModelNotes_8D2F,
+                "8D40" => Strings.ModelNotes_8D40,
+                "8D41" => Strings.ModelNotes_8D41,
+                "8D42" => Strings.ModelNotes_8D42,
+                "8D87" => Strings.ModelNotes_8D87,
+                "8DCD" => Strings.ModelNotes_8DCD,
+                "8DD0" => Strings.ModelNotes_8DD0,
+                "8DD2" => Strings.ModelNotes_8DD2,
+                "8E10" => Strings.ModelNotes_8E10,
+                "8E35" => Strings.ModelNotes_8E35,
+                "8E41" => Strings.ModelNotes_8E41,
+                "8E5E" => Strings.ModelNotes_8E5E,
+                "8E5F" => Strings.ModelNotes_8E5F,
+                "8E9A" => Strings.ModelNotes_8E9A,
+                "8E9F" => Strings.ModelNotes_8E9F,
+                "8EEC" => Strings.ModelNotes_8EEC,
+                "8F1C" => Strings.ModelNotes_8F1C,
+                "8F21" => Strings.ModelNotes_8F21,
+                "8F5C" => Strings.ModelNotes_8F5C,
+                "AK0003NR" => Strings.ModelNotes_AK0003NR,
+                "AM0XXX_INTEL_2025_UNVERIFIED" => Strings.ModelNotes_AM0XXX_INTEL_2025_UNVERIFIED,
+                "AM1XXX_UNVERIFIED" => Strings.ModelNotes_AM1XXX_UNVERIFIED,
+                "DESKTOP-25L" => Strings.ModelNotes_DESKTOP_25L,
+                "DESKTOP-30L" => Strings.ModelNotes_DESKTOP_30L,
+                "DESKTOP-35L" => Strings.ModelNotes_DESKTOP_35L,
+                "DESKTOP-40L" => Strings.ModelNotes_DESKTOP_40L,
+                "DESKTOP-45L" => Strings.ModelNotes_DESKTOP_45L,
+                "FAMILY_DESKTOP" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_LEGACY" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_OMEN16" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_OMEN17" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_OMEN2024PLUS" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_TRANSCEND" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FAMILY_VICTUS" => Strings.ModelNotes_FAMILY_FALLBACK,
+                "FB1XXX_VICTUS15_UNVERIFIED" => Strings.ModelNotes_FB1XXX_VICTUS15_UNVERIFIED,
+                "FB3XXX_VICTUS15" => Strings.ModelNotes_FB3XXX_VICTUS15,
+                _ => notes,
+            };
+        }
+
         public static string GpuSwitchName(GpuSwitchMode mode) => mode switch
         {
             GpuSwitchMode.Hybrid => Strings.GpuSwitch_ModeHybrid,

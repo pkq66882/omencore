@@ -177,24 +177,10 @@ namespace OmenCore.ViewModels
         {
             get
             {
-                var notes = DetectedCapabilities?.ModelConfig?.Notes;
-                if (notes == "Truly unrecognized model (no ProductId, name-pattern, or family match) - conservative defaults, most write-capable features hidden until this board is added to the database")
-                {
-                    return Strings.DiagnosticsView_ModelNotesUnrecognized;
-                }
-                if (notes != null && notes.StartsWith("Board named by other open-source HP control projects", StringComparison.Ordinal))
-                {
-                    return Strings.DiagnosticsView_ModelNotesBoardUnverified;
-                }
-                if (notes != null && notes.StartsWith("Board identity only: listed as a supported board", StringComparison.Ordinal))
-                {
-                    return Strings.DiagnosticsView_ModelNotesBoardIdentityOnly;
-                }
-                if (notes == "2024 model - may have WMI quirks on older BIOS versions")
-                {
-                    return Strings.DiagnosticsView_ModelNotesWmiQuirks2024;
-                }
-                return notes ?? string.Empty;
+                var config = DetectedCapabilities?.ModelConfig;
+                // The database and the diagnostics export keep the English notes; only the copy
+                // shown on the diagnostics page is localized here (see DisplayNames.ModelNotes).
+                return DisplayNames.ModelNotes(config?.ProductId, config?.Notes);
             }
         }
 

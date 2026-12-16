@@ -1157,7 +1157,7 @@
     <value>✓ 用户验证过的方案</value>
   </data>
   <data name="DiagnosticsView_InferredNotYetVerified" xml:space="preserve">
-    <value>⚠️ 推断值，尚未验证</value>
+    <value>⚠️ 尚未经用户验证</value>
   </data>
   <data name="DiagnosticsView_ThisReflectsWhatOmencoreSModelDatabaseKnow" xml:space="preserve">
     <value>这反映的是 OmenCore 机型数据库对这台机器检测到的主板的识别结果——某项功能显示“不支持”可能是真实的硬件/固件限制，而不是 OmenCore 的缺陷。这些条目描述的是高级功能（自定义曲线、独立分区、GPU 功耗提升）；常规标签页里的基础风扇模式（自动/性能/最大）由单独逻辑控制，不受此列表影响。如果你的机型显示“未验证”且下方内容有误，请上报。</value>
@@ -11697,5 +11697,260 @@
   </data>
   <data name="PerformanceMode_FirmwareDefault" xml:space="preserve">
     <value>默认</value>
+  </data>
+  <data name="ModelNotes_17CK2" xml:space="preserve">
+    <value>OMEN 17-ck2 系列（2023 款）——WMI 无效，请使用 OGH 代理或 EC 访问</value>
+  </data>
+  <data name="ModelNotes_8574" xml:space="preserve">
+    <value>Discord 现场报告——OMEN 15-dc1077tx（ProductId 8574）：WMI BIOS 命令通路不可用，EC 风扇控制与 PawnIO 降压运行时可用；在确认具体键盘协议前，RGB 保持保守设置。</value>
+  </data>
+  <data name="ModelNotes_8600" xml:space="preserve">
+    <value>Discord wafflist 2026-06-15——OMEN by HP Laptop 15-dh0xxx / ProductId 8600。这是在 FAMILY_LEGACY 回退之后加入的精确保守旧款方案：除最大（Max）外风扇模式几乎没有效果、缺少 PawnIO、CPU 温度卡在 28°C 附近、CPU 功耗为 0W、风扇 RPM 为 0。在 PawnIO/回读验证确认该主板的通路之前，直接 EC 写入与 RPM 回读保持禁用；已为快速配置启用 WMI 热策略回退。</value>
+  </data>
+  <data name="ModelNotes_8603" xml:space="preserve">
+    <value>GitHub #182——HP OMEN 17-cb0xxx（i9-9880H + RTX 2080），ProductId 8603。此前通过系列回退解析，并继承了一块无关模板主板的能力；经独立的 OmenMon BIOS 探测证实，GPU Power Boost 在该硬件上明确不可用（GetGpuPower() 失败并返回“Command not available”）。在完成现场验证前，功能标志保持保守。</value>
+  </data>
+  <data name="ModelNotes_8786" xml:space="preserve">
+    <value>GitHub #239——OMEN 15-en0002AX，ProductId 8786，BIOS F.16，热策略 V0，4.5.0 导出。固件拒绝直接的风扇档位读写（返回码 46 和 45），SetFanMax 被接受但未经验证，因此曲线关闭；默认/狂暴/冷静模式使用 4.5.1 起的旧版模式字节（4.5.0 发送的是 V1 字节），尚未在此主板上测试。MUX 与 GPU 加速未作声明（此前继承了同系 8787 的标志）。</value>
+  </data>
+  <data name="ModelNotes_8787" xml:space="preserve">
+    <value>GitHub #120——HP OMEN Laptop 15-en0038ur，ProductId 8787。基于诊断信息的初步支持；风扇 RPM 回读仍待验证。</value>
+  </data>
+  <data name="ModelNotes_878A" xml:space="preserve">
+    <value>GitHub #218——OMEN Laptop 15-ek0xxx，ProductId 878A，i7-10750H + RTX 2060，BIOS F.22，SKU 12C19UA。WMI V1，两个风扇，55 档；风扇模式写入被接受，风扇档位回读正常（模式回读为非严格校验），RPM 回读返回空。曲线、MUX、GPU 加速与降压均未测试。其余标志与同系 878C 一致。4.5.0 导出（#218，2026-10-24）：此固件拒绝 SetFanLevel（在档位 16 和 33 时返回码 46），而 SetFanMax 与风扇模式写入成功，因此这里无法按档位直接控制风扇，分步风扇验证也无法通过；反馈者称键盘只有单色固定亮红背光（没有色彩分区），与拓扑探测返回 Normal 一致。两项都作为证据记录；标志未改。</value>
+  </data>
+  <data name="ModelNotes_878C" xml:space="preserve">
+    <value>Discord Sky 2026-06-12——OMEN Laptop 15-ek0xxx / ProductId 878C，i7-10750H + GTX 1650 Ti。在 99°C 下狂暴/平衡/冷静模式让风扇几乎停在低转速、而自定义最大档正常之后，加入了这个精确的保守旧版 WMI 方案；直接 EC 写入保持禁用，并启用 WMI 热策略回退，待 PL1/PL2 回读验证。</value>
+  </data>
+  <data name="ModelNotes_88D1" xml:space="preserve">
+    <value>GitHub #228（2026-10-12）——OMEN 15-en1xxx，ProductId 88D1（Ryzen 5 5600H，RTX 3060 Laptop，BIOS F.30）。实测：热策略 V1，支持软件风扇控制，2 个风扇，最大档位 55，档位回读正常，RPM 为估算值，键盘拓扑为 FourZoneWithoutNumpad。2026-10-24（4.5.0）：分步风扇验证 6/6（82/100，RPM 仍按档位估算），反馈者确认键盘颜色有明显变化，因此键盘 RGB 已获现场确认；风扇仍未验证。MUX、GPU 加速和降压未测，保持关闭。此前按机型名借用了 8787 的方案。</value>
+  </data>
+  <data name="ModelNotes_88D2" xml:space="preserve">
+    <value>GitHub #132/#146——ProductId 88D2 / 15z-en100。保守的旧版 WMI V1 方案；直接 EC 写入禁用，独立风扇曲线暂缓，待现场验证。#146 另报告风扇卡在 100% 直到重启 OmenCore 才恢复正常——这不是能力标志问题，需要在实际卡住的状态下抓取诊断导出才能进一步排查。</value>
+  </data>
+  <data name="ModelNotes_88D9" xml:space="preserve">
+    <value>与 OMEN 相比，Victus 的功能有限</value>
+  </data>
+  <data name="ModelNotes_88EB" xml:space="preserve">
+    <value>GitHub #273（2026-11-25），5.0.2 导出：Victus 16-e0xxx，主板 88EB，Ryzen 5 5600H + GTX 1650，BIOS F.25。实测：热策略 V0，2 个风扇，最大档位 55，档位回读正常，RPM 回读为空（仅估算值），键盘拓扑为 Normal（0x00）。解析到 88EC 条目时分步风扇验证 6/6（估算 RPM 2200/3300/4500），本条目复制了 88EC 的标志。曲线与 88EC 一样开启；GPU 加速、MUX 和降压未测，保持关闭。</value>
+  </data>
+  <data name="ModelNotes_88EC" xml:space="preserve">
+    <value>Issue #128——为 Victus 16-e0xxx 明确添加映射（88EC），避免低置信度的系列回退；在完成现场验证前，功能标志有意保持保守。后续诊断导出在现场确认了“性能模式‘平衡’：未应用任何更改（直接 EC 写入已禁用）”——这块主板一直未获得已应用于 8DCD/8C30/878C/8600 的 AllowDecoupledWmiThermalPolicyFallback 修复，所以切换模式完全没有效果：直接 EC 写入在此（正确地）被禁用，也没有启用任何回退路径来弥补。</value>
+  </data>
+  <data name="ModelNotes_88ED" xml:space="preserve">
+    <value>GitHub #209——HP Victus 16-e0005np / ProductId 88ED，Ryzen 7 5800H + RTX 3050 Ti。作为 88EC/88EE 的精确保守同系条目加入，使机型识别按 ProductId 解析，而不是低置信度的 16-e0 机型名模式；标志照搬 88EC（包括 AllowDecoupledWmiThermalPolicyFallback 修复，因为 88EC 正需要它性能模式切换才有实际效果），未授予任何新能力——该主板尚未提供实时能力探测或现场验证脚本运行结果。</value>
+  </data>
+  <data name="ModelNotes_88EE" xml:space="preserve">
+    <value>GitHub #140——HP Victus 16-e0194nw / ProductId 88EE。作为 88EC 的精确保守同系条目加入，使机型识别按 ProductId 解析，而不是低置信度的 16-e0 机型名模式；在完成现场验证前，功能标志保持保守。</value>
+  </data>
+  <data name="ModelNotes_88F4" xml:space="preserve">
+    <value>Ohman 项目中的用户验证（P4R1H/Ohman #123 与 #147，2026-11），i7-11800H，BIOS F.51。固件：热策略 V1，支持软件风扇控制，2 个风扇，风扇表最高档位 57，键盘类型 2（四分区），显卡模式为混合模式与独显模式。用户确认了模式切换、最大、手动档位、拖动曲线、GPU 功耗、灯光分区与灯效，以及退出后风扇恢复正常；功耗增益不起作用。尚无 OmenCore 报告。在有人确认前，MUX 与 GPU Power Boost 保持关闭。</value>
+  </data>
+  <data name="ModelNotes_88F7" xml:space="preserve">
+    <value>GitHub #215——OMEN 17-ck0323nw，ProductId 88F7，RTX 3060，BIOS F.51。WMI V1，2 个风扇，55 档；通过分步风扇验证确认了 30%/60% 的档位写入。键盘为 FourZoneWithoutNumpad，反馈者确认了分区 RGB。MUX（WMI 报告可用）、GPU 加速与降压未测试。</value>
+  </data>
+  <data name="ModelNotes_88F8" xml:space="preserve">
+    <value>GitHub #207——Victus 16-d0xxx（88F8），Intel + RTX 3060，BIOS F.32，4.4.0 诊断导出。WMI 风扇档位写入经分步风扇验证确认 30%/60%（档位证据，RPM 为估算值——没有转速计回读）。键盘拓扑 Normal：仅有背光，无 RGB。风扇曲线、GPU 加速、MUX 与降压未测试——在获得证据前保持关闭。4.5.0 导出（#207，2026-10-26）：分步风扇验证 6/6（75/100），两个风扇在 30%/60% 的档位证据以及 100% 时的固件上限（CPU 4300、GPU 4600，RPM 为估算值）；尚无听觉或转速计确认，因此 UserVerified 与风扇曲线仍关闭。热策略 V0，所以默认/狂暴/冷静写入使用 4.5.1 起的旧版字节（4.5.0 发送的是 0x30）。反馈者随后确认在 30%/60%/100% 每一步都能明显听到风扇变化（#207，2026-10-28），因此风扇控制已获现场确认，UserVerified 为 true；曲线、GPU 加速、MUX 与降压保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8902" xml:space="preserve">
+    <value>GitHub #285（ivano852-sudo，2026-12），Ryzen 7 5800H + Radeon RX 6600M，BIOS F.27，OmenCore 5.0.4。固件：热策略 V1，2 个风扇，风扇表最高档位 55，键盘拓扑 FourZoneWithoutNumpad（0x02）；WMI 颜色写入回读正确。用户看到模式切换和曲线改变了风扇行为；分步风扇验证的回读滞后于目标值（仅档位估算，没有转速计）。与 8912（16-c0 AMD，NVIDIA）同系。在用户确认前，MUX 与 GPU Power Boost 保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8912" xml:space="preserve">
+    <value>Ohman 项目中的用户验证（P4R1H/Ohman #65，2026-09），Ryzen 9 5900HX + RTX 3070 Laptop，BIOS F.27。固件：热策略 V1，支持软件风扇控制，2 个风扇，风扇表最高档位 57，键盘类型 2（四分区），不提供显卡切换（0x52 被拒绝）。用户确认了模式切换、最大、手动档位、拖动曲线、功耗增益、灯效，以及退出后风扇恢复正常；四个分区的颜色有效，但在该应用中与物理分区并不对应。尚无 OmenCore 报告。在有人确认前，GPU Power Boost 保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8A13" xml:space="preserve">
+    <value>GitHub #225（2026-10-10）——OMEN 16-b1xxx，i7-12700H / RTX 3060 Laptop，BIOS F.25。热策略 V1，2 个风扇，最大风扇档位 55，WMI GPU 功耗设置并验证（Medium），以及实时读取到的四分区键盘拓扑（0x02）。在 4.4.1 上分步风扇验证 6/6 通过（当天第二份报告），反馈者看到 RGB 测试图案明显改变了键盘颜色，因此通过 WMI 的四分区色彩已获肉眼确认。风扇 RPM 仅为估算值，MUX 虽报告可用但从未实际测试，且降压状态不明，因此曲线、MUX 与降压保持关闭。2026-10-12（#225）：反馈者确认分步风扇验证 6/6（82/100），四个键盘分区颜色有明显变化。MUX 保持关闭，该条目保持 UserVerified=false，因为其余部分尚未确认。</value>
+  </data>
+  <data name="ModelNotes_8A14" xml:space="preserve">
+    <value>经过充分测试的机型，完整支持 WMI BIOS</value>
+  </data>
+  <data name="ModelNotes_8A18" xml:space="preserve">
+    <value>GitHub #134/#144——WMI V1 控制，CPU 温度由后台工作进程提供；档位回退数据是估算遥测，不是真实转速。直接 EC 写入仍未验证。</value>
+  </data>
+  <data name="ModelNotes_8A25" xml:space="preserve">
+    <value>Discord 报告（ACe_Centrick，OsamaBiden 佐证），v3.8.0/v4.0.0/v4.1.0——RTX 3060 Laptop GPU 通过 WMI PPAB 从 85W 基础 TGP -> 100W 动态加速，与同一硬件上的 OMEN Gaming Hub 一致。其余标志继承自同系 8A26 条目，对该具体主板仍未单独确认。</value>
+  </data>
+  <data name="ModelNotes_8A26" xml:space="preserve">
+    <value>GitHub #66——Victus 16-d1xxx（8A26）。能力根据相邻的 Victus 16 条目推断；等待用户确认。</value>
+  </data>
+  <data name="ModelNotes_8A3C" xml:space="preserve">
+    <value>GitHub #271（beamchik，2026-11-24）——Victus 15-fb0xxx，BIOS F.23，Ryzen 7 5800H + RTX 3050 Ti，无 MUX。固件报告 2 个风扇。分步风扇验证两次都是 6/6（档位证据；RPM 回读返回空）；档位可达 55/55，但有一些稳定延迟。非对称单风扇请求各自回读自己的档位，但独立曲线保持关闭。单分区背光。此固件接受 AMD STAPM 写入但忽略它（#272），因此持续封装功耗停留在 35 W。</value>
+  </data>
+  <data name="ModelNotes_8A3E" xml:space="preserve">
+    <value>GitHub #105——Victus 15-fb0xxx。保守的 Victus 方案（单分区背光）。</value>
+  </data>
+  <data name="ModelNotes_8A43" xml:space="preserve">
+    <value>GitHub #121 / Discord 2026-05-25——为避免按机型名模式推断，加入 Hades 8A43 的精确 ProductId 方案。HP 序列号查询显示为 OMEN Gaming Laptop 16-n0002ni / 6G103EA。风扇诊断显示 V1 实际档位上限约 60（GPU 约 60，CPU 约 58），因此最大风扇档位覆盖值设为 60，以便更安全地验证/归一化。</value>
+  </data>
+  <data name="ModelNotes_8A44" xml:space="preserve">
+    <value>GitHub #112——OMEN 16-n0xxx。能力根据相邻的 OMEN 16 代际推断；需要用户验证。</value>
+  </data>
+  <data name="ModelNotes_8A4D" xml:space="preserve">
+    <value>HP OMEN Gaming Laptop 16-k0xxx（8A4D），Intel i7-12700H + RTX 3060 Laptop GPU，BIOS F.29。热策略 V1，2 个风扇，最大风扇档位 55，WMI BIOS 风扇控制并支持档位回读（RPM 按档位估算，避免空回读报错），4 分区 RGB 键盘背光。MUX 开关、GPU Power Boost 与独立风扇曲线设为 false，待开关与转速计回读证据。</value>
+  </data>
+  <data name="ModelNotes_8BA9" xml:space="preserve">
+    <value>Discord GHOST 2026-09-02——HP OMEN by HP Gaming Laptop 16-wd0xxx，ProductId 8BA9，i7-13620H + RTX 4060。精确条目以有名称、仍保守的身份取代低置信度的 OMEN16 系列回退；标志与实时能力探测每次会话已确认的内容一致。</value>
+  </data>
+  <data name="ModelNotes_8BAB" xml:space="preserve">
+    <value>OMEN 16-wf1xxx（2024 Intel）——主板 8C78。为 Issue #68 添加。社区确认后将 UserVerified 设为 true。</value>
+  </data>
+  <data name="ModelNotes_8BAC" xml:space="preserve">
+    <value>Ohman 项目中的用户验证（P4R1H/Ohman #172，2026-12），BIOS F.28，在 Linux 上。固件：热策略 V1，2 个风扇，风扇表最高档位 62（约 6200 rpm）；最大档达到 6000/6300 rpm，手动 50% 保持在约 3100 rpm，拖动曲线与四个键盘分区均有效。OMEN 2018-2022 的 EC 映射不适用于这块主板（风扇读数 18000+ rpm），因此 EC 风扇控制保持关闭。尚无 OmenCore 报告。在用户确认前，MUX 与 GPU Power Boost 保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8BAD" xml:space="preserve">
+    <value>Discord 上关于 OMEN 17 CK-2013nl 的报告——该 ProductId 在 2021 款 Intel 平台的 15 英寸与 17 英寸机型间共用（KeyboardModelDatabase 自己的 8BAD 条目已正确写作“OMEN 15/17 (2021-2023) Intel”；本能力条目的 ModelName 原先只写“OMEN 15”，把一位真实的 17 英寸用户机器识别错了）。已改名以保持一致；未改任何能力标志。</value>
+  </data>
+  <data name="ModelNotes_8BB1" xml:space="preserve">
+    <value>8BB1 与 Victus 15-fa1xxx 共用；当机型名不含 15-fa1 子串时选用 OMEN 17 方案</value>
+  </data>
+  <data name="ModelNotes_8BB1_VICTUS15" xml:space="preserve">
+    <value>Victus 15-fa1xxx——单色背光；与 OMEN 17（2021）共用 8BB1 产品 ID。横跨多个年份（GitHub #202 确认一台 2024 款 fa1082wm 也解析到这里），因此不声明具体年份。</value>
+  </data>
+  <data name="ModelNotes_8BBE" xml:space="preserve">
+    <value>GitHub #211（2026-09-24）——Victus 16-r0xxx Intel，ProductId 8BBE（RTX 4060，BIOS F.31）。此前只能通过系列回退解析（见 #172、#198）。本次导出实时确认了 WMI 风扇控制与 V1 热策略；风扇曲线、GPU 加速、RGB 与降压未确认，保持保守。RequiredCpuVendor=Intel 镜像了 8C2F 已为这块主板设置的防护，只是方向相反。GitHub #279（2026-12-01）：i5-13500H，RTX 4060，BIOS F.26，5.0.4：分步风扇验证 6/6，88/100（档位证据），因此曲线开启；GPU 加速与 MUX 保持关闭（WMI 有响应不等于它们有效）。这里的 ACPI 温区 TZ00_0 读出静态 27.9°C，冷却器温区窗口机制因此不允许它作为 CPU 权威温度。</value>
+  </data>
+  <data name="ModelNotes_8BC2" xml:space="preserve">
+    <value>GitHub #227（2026-10-12）——Victus 16-r0xxx Intel，ProductId 8BC2（i7-13700HX，RTX 4060，BIOS F.31）。实测：热策略 V1，2 个风扇，最大档位 55，档位回读 20/20，RPM 回读为空（仅估算值），键盘拓扑为 OneZoneWithNumpad。曲线、GPU 加速、降压与 RGB 色彩未确认，保持保守。Ohman 的笔记将该主板列为基本控制可用（仅为文档，不是我们的证据）。</value>
+  </data>
+  <data name="ModelNotes_8BC8" xml:space="preserve">
+    <value>GitHub #241——Victus 15-fa1xxx，ProductId 8BC8，i7-13700H + RTX 3050 6GB，BIOS F.20，4.5.0 导出。热策略 V0，从固件读到两个风扇（系列条目说一个），最大档位 55，分步风扇验证 6/6（80/100），基于档位证据且 RPM 为估算值，键盘拓扑 Normal，因此只有背光。尚无听觉确认，因此曲线、GPU 加速与降压保持关闭，UserVerified 为 false。更新 2026-11-01（#241）：反馈者确认两个风扇在 30%/60%/100% 每一步以及手动曲线和滑块变化时都能清晰听到，因此风扇控制已获现场确认，UserVerified 为 true；曲线、GPU 加速与降压保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8BCA_AMD" xml:space="preserve">
+    <value>GitHub #163——HP OMEN 16 XF0079AX（Ryzen 7 7840HS + RTX 4070），ProductId 8BCA 与 wf0xxx Intel SKU 共用。通过 WMI 机型名（16-xf0xxx）消歧。能力沿用自 wf0xxx 同系条目（同一主板/机身），仅 SupportsUndervolt=false 不同（AMD，没有 Intel MSR 通路）；尚未在这个具体变体上单独确认。</value>
+  </data>
+  <data name="ModelNotes_8BCD" xml:space="preserve">
+    <value>Discord 2026-05-20 + 现场跟进 2026-05-29；Discord 2026-06-05/06——OMEN 16-xd0xxx / ProductId 8BCD（Ryzen + RTX 4050）。V1 WMI 风扇控制，实际档位上限约 63（约 6300 RPM）；直接 EC 与独立曲线禁用，待寄存器布局验证。已启用 V1 自动模式最低档位清除，以便在负载/方案交接后释放残留的手动风扇最低档位。</value>
+  </data>
+  <data name="ModelNotes_8BD4" xml:space="preserve">
+    <value>RC1 现场日志——Victus 16-s0xxx（8BD4），Ryzen 7 7840HS + RTX 4060。保守的 WMI V1 风扇方案；GPU 加速禁用，待验证。GitHub #212（2026-09-24，BIOS F.29）：该主板自身的实时拓扑探测报告 OneZoneWithNumpad 而非四分区，所有测试过的 RGB 写入后端（Auto/WmiBios、显式 Wmi、强制 EC）都以相同方式未通过颜色校验（“回读全黑”/“回读不匹配”），包括一次向全部四个分区槽发送相同颜色的后续测试——这排除了“只读取槽 0”，并把问题指向 WmiBiosBackend.ZoneCount/EcDirectBackend.ZoneCount 无论固件拓扑如何都硬编码为 4，导致 HpWmiBios.SetColorTable 自身的数据载荷向一个固件明确报告 1 个分区的键盘声明了“4 zones”（其字节 0）。已实现、待确认（2026-09-25）：WmiBiosBackend.ZoneCount 现在读取实时拓扑探测结果，SetColorTable 的字节 0 由它设置，而不再硬编码为 4——12 字节、4 槽的颜色数据载荷本身未变，因为真正的单分区字节布局仍未知；这只验证了目前有确凿证据的唯一部分，即固件可能在按自己的拓扑校验字节 0，并在不匹配时丢弃整次写入。尚未在真实硬件上确认——如果之后颜色仍失败，说明字节 0 假设错误，真正的单分区布局依然未知。这是架构缺口，不是可修复的开关：HasFourZoneRgb 从未控制分区数量，只控制是否提供分区灯光；而该主板的 LightingCapability 枚举中唯一的替代项会完全移除颜色——因此保持 true。Discord 2026-06-03 报告长时间游戏后风扇卡在最大；v3.7.1 Discord 2026-06-07 日志显示 SetFanLevel(0,0) 后风扇无响应/0 RPM，因此在有更安全的交接序列前，V1 手动归零最低档位清除处于禁用状态。2026-10-12 探测结果（#212，4.4.5）：count 1 且颜色紧跟在 count 字节之后（偏移 1 到 3）点亮了键盘；四分区偏移（25）没有。单分区布局已在 4.5.0 中实现，已实现、待 8BD4 用户复测。第二位用户（#226，BIOS F.32，Ryzen 7 7840HS）确认了该主板；两份导出都显示 RPM 仅来自档位，因此 SupportsRpmReadback 为 false。</value>
+  </data>
+  <data name="ModelNotes_8C2D" xml:space="preserve">
+    <value>GitHub #205——Victus 15-fa1xxx，ProductId 8C2D，i5-12450H + RTX 4050，BIOS F.20。V0 策略，2 个风扇，55 档，仅背光键盘（拓扑 Normal）。风扇写入未测试（导出基于 4.3.1 仅监控回归版本）；曲线关闭，待分步风扇验证。</value>
+  </data>
+  <data name="ModelNotes_8C2F" xml:space="preserve">
+    <value>GitHub #110（16-r0xxx）+ #155（15-fb2082wm）——ProductId 8C2F 在 2024 年及以后的 Victus Ryzen 15 英寸与 16 英寸机身间共用。能力根据 16 英寸报告推断，尚未在 15 英寸机身上确认。键盘条目 8C2F 已存在于 KeyboardModelDatabase。GitHub #172（主板 8BBE）表明同一“16-r0” WMI 名称模式也会匹配 Intel 机器之后，添加了 RequiredCpuVendor=AMD，避免 Intel 机器通过名称模式回退继承这份仅限 AMD 的能力方案。GitHub #268（2026-11-22）：15-fb2772nd，Ryzen 7 8845HS + RTX 4060，BIOS F.09，在 5.0.1 上分步风扇验证 6/6，85/100（档位证据；0x11 转速计仍仅限 F.08，直到在 F.09 上读取确认为止）。</value>
+  </data>
+  <data name="ModelNotes_8C30" xml:space="preserve">
+    <value>[#208/#220：固件报告风扇数量 2，且分步风扇验证显示两个不同的风扇（100% 时 5400/5200）——FanZoneCount 已从 1 更正。] GitHub #135/#139 诊断——Victus 15-fb1xxx 精确 ProductId 8C30。保守的 Victus 方案：保留 WMI 风扇/方案控制，禁用直接 EC 写入与 CPU 功耗限制界面，为狂暴/平衡/冷静启用 WMI 热策略回退，待写入前后瓦数回读验证；假定为单分区背光，待更广泛的现场验证。</value>
+  </data>
+  <data name="ModelNotes_8C3A" xml:space="preserve">
+    <value>Transcend 使用不同的 WMI 接口——风扇控制可能需要 OGH 代理</value>
+  </data>
+  <data name="ModelNotes_8C3F" xml:space="preserve">
+    <value>GitHub #125——HP Victus 15-fa1xxx（i5-12450H / RTX 2050），ProductId 8C3F。直接条目，避免走 8BB1 歧义 ID 路径造成的风扇控制延迟。与 8BB1-VICTUS15 相同的保守 Victus 方案。</value>
+  </data>
+  <data name="ModelNotes_8C58" xml:space="preserve">
+    <value>GitHub #149——OMEN Transcend 14（2024）fb0xxx/8C58。与 8E41 属于同一 Transcend 14 主板家族；添加 AllowV1AutoModeFloorClear 以与 8E41 方案一致。优先使用 hp-wmi/ACPI 通路；直接旧式 EC 写入在 Linux 上不安全，在 Windows 上未验证。</value>
+  </data>
+  <data name="ModelNotes_8C76" xml:space="preserve">
+    <value>Discord HUrON / HP OMEN 16-WF1015ns 9U8J3EA——ProductId 8C76，i9-14900HX + RTX 4080，BIOS F.19，WMI V1/经典型 55 档风扇控制。精确条目取代低置信度的推断同系匹配。</value>
+  </data>
+  <data name="ModelNotes_8C77" xml:space="preserve">
+    <value>OMEN 16-wf1xxx（2024 Intel）——ProductId 8C77，BIOS F.19。2026-07 崩溃报告：自定义风扇曲线/冷静模式下出现 FileNotFoundException（8BAB V2 不匹配）。方案与已确认的 8C76 同系条目一致；V1 WMI 55 档风扇控制。</value>
+  </data>
+  <data name="ModelNotes_8C9C" xml:space="preserve">
+    <value>GitHub #191——Victus 16 S/R（8C9C），Ryzen 7 8845HS + Radeon 780M + RTX 4070。通过交叉引用 Ohman（github.com/P4R1H/Ohman，引用 Linux hp-wmi 的主板表）确认了固件代际/模式字节家族；其余标志保守地继承自同代 8BD4 条目，尚未在该主板上单独验证。</value>
+  </data>
+  <data name="ModelNotes_8C9D" xml:space="preserve">
+    <value>Ohman 项目中的用户验证（P4R1H/Ohman #175，2026-12），Ryzen 5 8645HS + RTX 3050 6GB，BIOS F.18。固件：热策略 V1（节能与平衡共用模式字节 0x30），2 个风扇，单分区键盘灯。用户确认了模式切换、最大、手动档位、拖动曲线、灯效，以及退出后风扇恢复正常。与 8C9C 同系列（#283）。尚无 OmenCore 报告。在用户确认前，MUX 与 GPU Power Boost 保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8CC0" xml:space="preserve">
+    <value>GitHub #204——OMEN 16-ae0xxx，ProductId 8CC0，i7-14650HX + RTX 4060，BIOS F.19。精确身份取代 OMEN16 系列回退。保留 WMI 风扇/方案控制（反馈者的数据包中风扇在狂暴模式下达到约 5800/6100 RPM）；启用 WMI 热策略回退，使直接 EC 写入不可用时狂暴模式不会毫无作用，与同代 8D2F 一致。风扇曲线、GPU 加速与降压仍未声明，待真实验证运行。</value>
+  </data>
+  <data name="ModelNotes_8D24" xml:space="preserve">
+    <value>2025 款 AMD 机型（Ryzen AI 9 365 + RTX 5060）。V1 风扇控制，MaxFanLevel=55。PawnIO 首次安装后需要重启才能激活驱动。</value>
+  </data>
+  <data name="ModelNotes_8D26" xml:space="preserve">
+    <value>GitHub #188——OMEN Gaming Laptop 16-ap0xxx / ProductId 8D26 / SKU 5CD5399MYY（Ryzen AI 7 350 + Radeon 860M 核显 + RTX 5070）。与 8D24 相同的 WMI V1 风扇方案；反馈者确认在该回退下硬件已正常工作。EC 直接写入保持禁用，待验证。GPU Power Boost 在这块主板上未确认：#188 未测试它，而且 Ohman 项目报告称 OGH 自己在 8D26 的日志只发送性能模式、没有 GPU 功耗增益（第三方信息，未经我们核实）。</value>
+  </data>
+  <data name="ModelNotes_8D2F" xml:space="preserve">
+    <value>GitHub #111 / Discord 2026-05-20 与 2026-05-21；Discord 2026-06-02 跟进——OMEN Gaming Laptop 16-am0xxx，ProductId 8D2F。确认了精确的主板身份；该产品 ID 出现在 AMD 与 Intel Core Ultra 变体上，因此直接 EC 风扇写入与独立曲线保持禁用。保留 WMI V1 风扇/方案控制，在 EC/MSR 功耗限制写入不可用时为性能模式启用 WMI 热策略回退，并启用 V1 自动模式最低档位清除，让风扇在负载结束后降下来。</value>
+  </data>
+  <data name="ModelNotes_8D40" xml:space="preserve">
+    <value>GitHub #145——OMEN Slim Gaming Laptop 16-an0xxx，ProductId 8D40，SKU 1H85302L6K。精确保守方案：保留 WMI V1 风扇/方案控制（与可用的系列回退行为一致），直接 EC 写入与独立曲线禁用，待寄存器布局证据；在确认这一新轻薄机身系列的硬件能力面之前，MUX/RGB/降压不作声明。报告的电池保养（充电上限）WMI 故障与性能模式持久化另行跟踪——见 3.8.1-BUG-REPORTS.md。</value>
+  </data>
+  <data name="ModelNotes_8D41" xml:space="preserve">
+    <value>OMEN MAX Gaming Laptop 16-ah0xxx（2025）——Intel Core Ultra 9 275HX + RTX 5080/5090 变体。警告：EC 寄存器布局与旧款 OMEN 机型完全不同。写入旧式 EC 地址（0x34、0x62 等）会损坏 EC 状态并导致大写锁定灯闪烁的恐慌。仅使用 WMI/ACPI platform_profile。强制使用 V2 风扇命令。已启用 WMI 热策略回退，使快速配置在直接 EC/MSR 功耗限制报告不可用时仍能保持 OEM 性能行为。Discord 2026-06-07 v3.7.1 日志显示最大模式的档位在固件控制下反复下降；在保持纯 WMI 通路的同时对 Max 采用激进的一次采样重发策略。</value>
+  </data>
+  <data name="ModelNotes_8D42" xml:space="preserve">
+    <value>OMEN MAX Gaming Laptop 16t-ah000（2025）——Intel Core Ultra 7 255HX + RTX 5070 Ti。EC 寄存器布局与旧式地址不兼容。风扇控制请使用 ACPI platform_profile（low-power/balanced/performance）与 hp-wmi hwmon pwm_enable（0=全速，2=自动）。</value>
+  </data>
+  <data name="ModelNotes_8D87" xml:space="preserve">
+    <value>OMEN MAX Gaming Laptop 16-ak0xxx（GitHub #117），Product ID 8D87——Ryzen AI 9 HX 375 + RTX 5080，BIOS F.07 / EC 40.38。已在硬件上由用户完整验证。性能模式按实际输出瓦数实测：SetFanMode 写入 NPCF.MODE，固件使用其中的 (MODE &amp; 0x0F)，因此默认（0x30）与冷静（0x50）都选中半字节 0，给出相同的约 102 W GPU 限制，而狂暴（0x31）选中半字节 1，将 enforced.power.limit 固定在 175 W——冷静与默认的区别在风扇策略，而非功耗档位。三种模式都返回 RTCD 0，因此“命令被接受”从来不是证据。“L5P”已移除：它继承自相邻的 AK0003NR 条目，而且 HpWmiBios.FanMode 没有对应的字节，WMI 通路从来无法发送它。风扇曲线实测：命令 100% 把风扇推到 6000 rpm（对衰减基线），命令 60% 测得 3600 rpm，与预期 3600 一致，读数由 EC 转速计独立于应用给出。固件报告热策略 V1 并拒绝 V2 风扇命令（0x37/0x38），因此风扇档位来自 V1 0x2D 回退，单位 krpm/100——所以 MaxFanLevel 为实测的 60，而不是 100。键盘是逐键 RGB（拓扑探测 0x2B 返回 3），因此四分区键盘通路不适用——四分区命令实际驱动的是该机身的灯条，用户已观察确认，这也是它们看似成功而键盘从不变化的原因。显示 MUX 通过切换模式确认：BIOS 提供 Hybrid/Discrete/UMA，在 Discrete 下内屏由 dGPU 驱动，同时 Legacy 0x52 读出 0x01——但它在启动时路由，不在实时 ACPI 控制下，因此 Advanced Optimus 为 false。EC 是内存映射的，旧式 EC 偏移不适用；强制操作 EC 邮箱功耗块没有效果。</value>
+  </data>
+  <data name="ModelNotes_8DCD" xml:space="preserve">
+    <value>GitHub #138——Victus 15 ProductId 8DCD 报告狂暴模式仍受 EC 限制在 40W 左右。精确保守方案禁用直接 EC 写入，并启用 WMI 热策略回退，待诊断/回读验证。</value>
+  </data>
+  <data name="ModelNotes_8DD0" xml:space="preserve">
+    <value>[PR #210（ujjawalkaushik1110）2026-09-24 诊断：报告两个风扇分区，RPM 遥测按风扇档位估算，检测到物理键盘背光，无色彩可寻址 RGB；FanZoneCount 已从 1 更正。] GitHub PR #200——HP Victus 15-fb3xxx，ProductId 8DD0，Ryzen 7 7445HS + RTX 2050，BIOS F.15。贡献者在该主板上通过 WMI 验证了最大风扇（含档位/RPM 回读）、手动档位写入和 keepalive。标志与 8DD2 一致；UserVerified 暂不设置，待完整验证通过。</value>
+  </data>
+  <data name="ModelNotes_8DD2" xml:space="preserve">
+    <value>GitHub #197——HP Victus 15-fb3xxx，ProductId 8DD2，SKU 1H85482PX4（2025 AMD）。这正是 #148 上方按模式匹配条目一直等待的精确 ProductId 确认；标志原样继承自该条目，未单独放宽。反馈者确认无 RGB 键盘，与 #148 自己的报告一致。</value>
+  </data>
+  <data name="ModelNotes_8E10" xml:space="preserve">
+    <value>GitHub #130/#171——OMEN Gaming Laptop 17-db1xxx / ProductId 8E10（Ryzen AI 7 350 + RTX 5070/5060），BIOS F.20。根据 #171 的分步风扇验证，MaxFanLevel=45（真正的 Max 保持上限，不是名义上的 55——若用 55，该主板会出现无法达到的 Max 模式下限和无限重发循环）。MUX 开关与 GPU Power Boost 保守设为 false，待确认；未从 16-ap0xxx 同系的 CPU 代际匹配中继承。直接 EC 与独立曲线仍未验证。</value>
+  </data>
+  <data name="ModelNotes_8E35" xml:space="preserve">
+    <value>社区报告：OMEN Gaming Laptop 16-ap0xxx / ProductId 8E35，包括 Ryzen AI 9 365 + RTX 5060 与 Ryzen 9 8940HX + RTX 5060（系统 SKU BP1Q1UA#ABA；系统产品识别号 1H85430PWY）。与 8D24 相同的 WMI V1 风扇方案；EC 直接写入保持禁用直到验证。GitHub #195 做了受控的冷静 vs 狂暴测试，确认直接 EC 写入被禁用，且没有尝试 WMI 热策略回退（AllowDecoupledWmiThermalPolicyFallback 关闭），两种模式间 CPU 封装功耗差为 0.0 W，与狂暴模式在这块主板上毫无作用相符。此处启用了该回退，使狂暴模式有一条实际改变状态的路径；在 PerformanceModeService 中窄范围限定为 EC 功耗限制不可用时，因此不会覆盖正常工作的 EC 路径。4.4.0 上的现场跟进（#195，2026-09-25）：游戏过程中五个交替的平衡/狂暴时段，以 LibreHardwareMonitor 作为独立读数器——平衡的封装功耗平台最高约 66-72 W，狂暴峰值 78-80 W，平均约 +3.5 W 且温度更高，而在启用此标志之前差值为 0.0 W。支持确实有效果；固件精确限制值仍无法读取（RyzenAdj 无法初始化），因此 UserVerified 仍为 false。2026-09-27 跟进（#195，ZenMaster PM 表回读，约 2 小时游戏中的 187/187 个样本）：平衡在每个样本中都保持 STAPM/fast/slow 为 75/75/65 W；狂暴是唯一曾达到 80/80/80 W 的模式，在约 20 秒到几分钟之间与 75/75/65 交替，期间没有 OmenCore 写入，也没有明显的温度关联，即固件侧的调节器。这直接证明回退解锁了更高的限制集合。2026-09-27 分步风扇验证 + RGB（#195）：两个风扇 30%/60% 档位写入验证且有可听响应；四分区 ColorTable 的红/绿/蓝/黄已肉眼确认并恢复。在早于直接档位回退的构建上，SetFanMax 下 100% 停在档位 48/55——这是 UserVerified 前剩下的最后一项。4.5.0 复测（#237，2026-10-29，第二块主板）：分步风扇验证 6/6（77/100），其中 100% 步骤视为固件上限（CPU 48/55，GPU 51/55），反馈者能听到每一步，包括 60% 时的 GPU 风扇，补齐了那一项；UserVerified 现为 true。</value>
+  </data>
+  <data name="ModelNotes_8E41" xml:space="preserve">
+    <value>GitHub #99 / 8E41 的 Linux 报告（Transcend 14-fb1xxx）。Discord 2026-06-02 Windows 现场报告确认了精确的主板身份与 WMI V1 行为；请使用基于方案的控制路径、允许 V1 自动交接最低档位清除，并避免旧式 EC 写入或自定义曲线。2026-10-16（#157，BIOS F.05）：固件报告 2 个风扇，热策略 V1，风扇档位回读正常，RPM 回读为空（仅估算值），键盘拓扑 FourZoneWithoutNumpad（0x02），WMI ColorTable 写入回读为已验证；分步风扇验证 6/6（88/100），仅基于档位证据。上述逐键标志与该拓扑矛盾，因此在第二份导出或目视确认有定论前保持原样；运行时后端跟随实时探测结果。</value>
+  </data>
+  <data name="ModelNotes_8E5E" xml:space="preserve">
+    <value>GitHub #178——HP Victus 15-fa2303TX / C2JQ3PA，ProductId 8E5E。风扇验证诊断显示 WMI 风扇档位控制有响应，但 RPM 回读是按档位估算的，不是真正的转速计，并且在负载下与预期偏离（3/6 项测试通过）。据反馈者称键盘为单分区、仅静态颜色背光。在进一步现场验证前，功能标志保持保守。</value>
+  </data>
+  <data name="ModelNotes_8E5F" xml:space="preserve">
+    <value>GitHub #249——HP Victus 15-fb3185AX，ProductId 8E5F，Ryzen 7 260 + RTX 5050，BIOS F.15，4.5.1 导出。FanCount 2；固件风扇表顶行 CPU 4300 / GPU 4100 RPM，但 Max 回读为 5400 / 5200 RPM（#249，2026-11-14），因此该表不是这块主板的上限；RPM 按风扇档位估算；仅背光键盘。反馈者确认了冷静/平衡/狂暴（WMI 热策略回退）与自动/最大切换。在 5.0.1 上分步风扇验证 6/6 通过后开启曲线（80/100，档位证据，#249 2026-11-15）；反馈者还看到空闲时固件自动模式偶有风扇转速尖峰。</value>
+  </data>
+  <data name="ModelNotes_8E9A" xml:space="preserve">
+    <value>GitHub #142——HyperX OMEN MAX 16t-ah100（290HX Plus / RTX 5090，BIOS F.05）。热策略 V1，固件风扇数量 3，WMI GPU 功耗已验证（Extended3），实时读取到逐键键盘拓扑；分步风扇验证 6/6 通过，但 RPM 仅按档位估算。只有 CPU 与 GPU 风扇档位有证据——第三个风扇的控制与转速没有。降压写入失败（PawnIO MSR 0x80070002），WMI 颜色表未验证，因此在证明之前曲线、降压、MUX 与 RGB 色彩保持关闭。同一份导出的传感器注记：BIOS 的 CPU 读数（0x23 索引 1）恒定在约 28°C（空闲时 150-336 次读数不变），而后台工作进程的 LibreHardwareMonitor 传感器读到 38-39°C，因此该主板上索引 1 不是 CPU 核心温度（它符合 GitHub #189 中的环境温度索引）；现有的 OMEN MAX 机型覆盖已让工作进程传感器成为 CPU 权威温度，风扇决策也使用它。2026-10-13（#142）：反馈者确认通过 Darfon 0D62:30BF 通路实现键盘颜色、亮度以及 Confetti 与 Raindrop 灯效（灯效经回读确认）。从其编辑器进行逐键绘制在他们的测试中不起作用，布局仍未验证。</value>
+  </data>
+  <data name="ModelNotes_8E9F" xml:space="preserve">
+    <value>GitHub #224（2026-10-08）——HyperX OMEN MAX 16-ak1xxx，Ryzen AI 7 450 / RTX 5070 Ti，BIOS F.03。热策略 V1，2 个风扇，实时读取到 WMI GPU Power Boost（Maximum）；键盘报告 RgbPerKey（0x03），但未找到 Primax HID 设备，因此不声明颜色控制。风扇曲线、RPM 回读、MUX、降压与 RGB 未确认，保持关闭。</value>
+  </data>
+  <data name="ModelNotes_8EEC" xml:space="preserve">
+    <value>GitHub #223（2026-10-06）——HyperX OMEN 15-gb0xxx，Ryzen 7 260 / RTX 5060，BIOS F.05。热策略 V0，2 个风扇，实时读取到带小键盘的四分区键盘拓扑；尚无颜色写入、RPM 回读或 SMU 功耗表证据，因此在分步风扇验证与 RGB 检查返回之前，曲线、降压与 AMD 功耗限制保持关闭。Linux 报告（#238，2026-10-26，Fedora 44，内核 7.2.11，反馈者称其为 OMEN 16 gb-0000，Ryzen 7 260 / RTX 5060）：内核 hp_wmi 驱动初始化热配置失败，报 -22，因为固件的 WMBA 方法读取超出其自身 0x90 字节缓冲区（AE_AML_BUFFER_LIMIT）；dGPU 停在约 35 W。这是 OmenCore 之外的固件/内核驱动问题；未改任何标志。跟进（#238）：omencore-cli diagnose 报告通过 hp-wmi hwmon 后端拥有完全控制，手动 60% 占空比可明显生效，但 RPM 与 PWM 占空比之后仍读为 0（该主板上驱动不提供转速计回读）。</value>
+  </data>
+  <data name="ModelNotes_8F1C" xml:space="preserve">
+    <value>现场日志 2026-11-27 与 2026-12-03/04（主板 8F1C，5.0.3，BIOS F.06，HyperX OMEN Gaming Laptop 16-am2xxx）：WMI V1 风扇控制，MaxFanLevel 55，2 个风扇，RPM 回读为空，四分区 ColorTable 键盘，GPU Power Boost 可通过 EC 使用。用户报告 Max -&gt; 自动/冷静后风扇仍停在最大。日志中的每条命令都被接受。GetFanLevel 返回固件当前指令的档位（Max 下会爬升到 50-52），因此显示的转速（档位 x 100）是估算值，且交接后档位需要数秒才会离开最大值。热保护释放过去会在紧急保护后恢复过时的手动 40%；现在它会恢复当前选择。交还给 BIOS 的交接会在机身冷却时通过档位回读监视（ConfirmFanHandoffByLevelReadback）。EC[0x62] 在自动模式下读出 0x07，因此它在这里不是旧式 BIOS 控制开关；不会进行任何 EC 寄存器写入。性能模式仍报告“未应用任何更改（直接 EC 写入已禁用）”，独立 WMI 热策略回退保持关闭（未验证）。直接 EC 风扇写入、曲线、降压与逐键 RGB 保持禁用，等待现场报告。</value>
+  </data>
+  <data name="ModelNotes_8F21" xml:space="preserve">
+    <value>GitHub #230（2026-10-14）——HyperX OMEN 16-ap1xxx，ProductId 8F21（Ryzen 7 8745HX，RTX 5060 Laptop，BIOS F.04）。实测：热策略 V1，2 个风扇，最大档位 55，风扇档位回读正常，RPM 回读为空，键盘拓扑 FourZoneWithNumpad，WMI ColorTable 写入回读为已验证。尚无人确认看到颜色变化。曲线、GPU 加速、MUX 与降压未测，保持关闭。此前为系列回退（Unknown OMEN16，低置信度）。</value>
+  </data>
+  <data name="ModelNotes_8F5C" xml:space="preserve">
+    <value>GitHub #235（2026-10-21）——HyperX OMEN 15-ga0xxx，ProductId 8F5C（Core Ultra 7 255H，RTX 5060 Laptop，BIOS F.03）。实测：热策略 V0，2 个风扇，最大档位 55，RPM 仅按档位估算，键盘拓扑 FourZoneWithNumpad 但 WMI 颜色写入未回读成功，因此不提供键盘颜色控制。分步风扇验证 6/6（83/100）仅基于档位；反馈者称方案预设不会改变风扇行为且笔记本过热，因此这里的风扇控制尚未得到证明。此前为系列回退（Unknown Legacy，低置信度）。2026-10-24：最大风扇有效，但狂暴/游戏预设不会提高风扇转速；日志显示“性能模式：未应用任何更改（直接 EC 写入已禁用）”，与 #195 相同的空操作，因此这里启用了 WMI 热策略回退（待确认）。</value>
+  </data>
+  <data name="ModelNotes_AK0003NR" xml:space="preserve">
+    <value>OMEN MAX 16 ak0003nr——AMD HX 375 + RTX 5080。支持 ThermalPolicy V2（WMI V2）；避免写入面向旧式寄存器的 EC 写入。与主板 8D87 重叠；在相信这里的非灯光字段之前，请先看上方的警告。</value>
+  </data>
+  <data name="ModelNotes_AM0XXX_INTEL_2025_UNVERIFIED" xml:space="preserve">
+    <value>GitHub #124——OMEN Gaming Laptop 16-am0168ng / 16-am0xxx（Intel Core Ultra 7-255H + RTX 5070）。ProductId 待定；在真实硬件确认寄存器布局前，直接 EC 写入保持禁用。在直接 EC/MSR 功耗限制写入不可用时，为性能模式启用 WMI 热策略回退。2026-11-30：Ohman 项目中的用户报告（P4R1H/Ohman #25、#136）显示 16-am0xxx 配备 i9-14900HX（不只是 Core Ultra）时主板为 8D3F，BIOS F.14：热策略 V1，支持软件风扇控制，2 个风扇，四分区灯光，显卡模式为仅核显、独显和 Advanced Optimus。与此方案一致；8D3F 通过机型名解析到这里。</value>
+  </data>
+  <data name="ModelNotes_AM1XXX_UNVERIFIED" xml:space="preserve">
+    <value>Roadmap #26——OMEN Gaming Laptop 16-am1xxx（2025 Intel，i9-14900HX + RTX 5070 Ti）。ProductId 待社区确认。按 OGH 参考行为，性能模式 TDP = 90W PL1 / 130W PL2。确认 Product ID 后将 UserVerified 设为 true。2026-11-30：Ohman 项目中的用户报告（P4R1H/Ohman #52、#130）显示 16-am1xxx（i9-14900HX，BIOS F.05/F.07）主板为 8E71：热策略 V1，支持软件风扇控制，2 个风扇，风扇表最高档位 52，键盘类型 1（四分区），显卡模式为仅核显、独显和 Advanced Optimus。该用户发现 GPU 功耗（Base/Boost/Max）在那里没有效果，因此 GPU Power Boost 在 8E71 上未确认。</value>
+  </data>
+  <data name="ModelNotes_DESKTOP_25L" xml:space="preserve">
+    <value>OMEN 25L 台式机——风扇写入因 v3.6.3 安全门控禁用；在硬件验证前仅提供 RPM 遥测/性能模式。</value>
+  </data>
+  <data name="ModelNotes_DESKTOP_30L" xml:space="preserve">
+    <value>OMEN 30L 台式机——风扇写入因 v3.6.3 安全门控禁用；在硬件验证前仅提供 RPM 遥测/性能模式。</value>
+  </data>
+  <data name="ModelNotes_DESKTOP_35L" xml:space="preserve">
+    <value>OMEN 35L 台式机——风扇写入因 v3.6.3 安全门控禁用；在硬件验证前仅提供 RPM 遥测/性能模式。</value>
+  </data>
+  <data name="ModelNotes_DESKTOP_40L" xml:space="preserve">
+    <value>OMEN 40L 台式机——风扇写入因 v3.6.3 安全门控禁用；在硬件验证前仅提供 RPM 遥测/性能模式。</value>
+  </data>
+  <data name="ModelNotes_DESKTOP_45L" xml:space="preserve">
+    <value>OMEN 45L 台式机——风扇写入因 v3.6.3 安全门控禁用；在硬件验证前仅提供 RPM 遥测/性能模式。</value>
+  </data>
+  <data name="ModelNotes_FAMILY_FALLBACK" xml:space="preserve">
+    <value>仅系列匹配（没有 ProductId 或 WMI 名称模式匹配）——保守默认值；仅假定 WMI 风扇模式切换与性能方案可用，其他所有功能都需要将此精确主板加入数据库</value>
+  </data>
+  <data name="ModelNotes_FB1XXX_VICTUS15_UNVERIFIED" xml:space="preserve">
+    <value>[#208/#220：固件报告风扇数量 2，且分步风扇验证显示两个不同的风扇（100% 时 5400/5200）——FanZoneCount 已从 1 更正。] GitHub #135/#139——Victus 15-fb1xxx。保守的 Victus 方案：保留 WMI 风扇/方案控制，禁用直接 EC 写入与 CPU 功耗限制界面，为狂暴/平衡/冷静启用 WMI 热策略回退，待写入前后瓦数回读验证；假定为单分区背光，待现场验证。</value>
+  </data>
+  <data name="ModelNotes_FB3XXX_VICTUS15" xml:space="preserve">
+    <value>GitHub #148——HP Victus 15-fb3012AX（2025 AMD）。按“15-fb3”模式匹配；尚无经诊断确认的 ProductId。保守的 Victus 方案：WMI 风扇/方案控制，无直接 EC 写入，为狂暴/平衡/冷静提供 WMI 热策略回退。用户报告无 RGB 键盘。</value>
   </data>
 </root>
