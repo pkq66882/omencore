@@ -187,9 +187,36 @@ namespace OmenCoreApp.Tests.Utils
             {
                 foreach (var property in properties)
                 {
-                    Regex.IsMatch((string)property.GetValue(null)!, "[\u4e00-\u9fff]").Should().BeTrue(
+                    var value = (string)property.GetValue(null)!;
+                    Regex.IsMatch(value, "[\u4e00-\u9fff]").Should().BeTrue(
                         $"{property.Name} must be translated in the zh catalog");
+                    value.Should().EndWith("。", $"{property.Name} must end with a Chinese full stop");
+                    value.Should().NotContain("冷静", $"{property.Name} must use the unified 静音 term");
                 }
+            });
+        }
+
+        [Fact]
+        public void ModelNotes8F1C_KeepsTheTechnicalIdentifiers_AndUsesTheUnifiedModeNames()
+        {
+            WithCulture("zh", () =>
+            {
+                var caps = ModelCapabilityDatabase.GetCapabilities("8F1C")!;
+                var zh = DisplayNames.ModelNotes("8F1C", caps.Notes);
+
+                foreach (var token in new[]
+                {
+                    "WMI V1", "MaxFanLevel 55", "RPM", "ColorTable", "EC", "GPU Power Boost",
+                    "BIOS F.06", "GetFanLevel", "ConfirmFanHandoffByLevelReadback", "EC[0x62]", "0x07",
+                    "Direct EC writes", "WMI thermal-policy fallback"
+                })
+                {
+                    zh.Should().Contain(token, $"the 8F1C note must keep the identifier {token}");
+                }
+
+                zh.Should().Contain("最大 -> 自动/静音", "mode names follow the UI glossary (最大 / 自动 / 静音)");
+                zh.Should().NotContain("冷静", "R37 unified the Chinese Quiet term to 静音");
+                zh.Should().EndWith("。");
             });
         }
 
